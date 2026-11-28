@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { ELEMENTS, ELEMENT_CODE_LENGTH } from "./elements.ts";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -40,7 +40,10 @@ function database() {
   const db = new DatabaseSync(path);
   db.exec(`PRAGMA busy_timeout = 5000;
     CREATE TABLE IF NOT EXISTS courses (code TEXT PRIMARY KEY, data TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS workspace_sessions (id TEXT PRIMARY KEY, mode TEXT NOT NULL)`);
+    CREATE TABLE IF NOT EXISTS workspace_sessions (id TEXT PRIMARY KEY, mode TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS voice_connections (
+      email TEXT PRIMARY KEY, name TEXT NOT NULL, hash TEXT NOT NULL UNIQUE, code TEXT NOT NULL, lab_id TEXT NOT NULL
+    )`);
   return db;
 }
 
@@ -112,11 +115,65 @@ export function listLabClasses(email: string, managerView: boolean) {
   }
 }
 
-export function executeLabCommand(actor: LabActor, command: LabCommand) {
+const hashVoiceToken = (token: string) => createHash("sha256").update(token).digest("hex");
+
+function voiceLab(db: DatabaseSync, email: string, code: string, labId: string) {
+  const row = db.prepare("SELECT data FROM courses WHERE code = ?").get(code);
+  const course = row && view(JSON.parse(String(row.data)), email, false);
+  const lab = course?.labs.find((item) => item.id === labId);
+  if (!course?.groupId || !lab) throw new WorkspaceError("Open a published lab after joining its group.", 403);
+  const group = course.groups.find((item) => item.id === course.groupId)?.name;
+  return { code, courseName: course.name, group, lab };
+}
+
+export function setVoiceLab(actor: LabActor, code: string, labId: string, action: "connect" | "select" | "disconnect") {
+  const db = database();
+  const email = actor.email.toLowerCase();
+  try {
+    if (action === "disconnect") {
+      db.prepare("DELETE FROM voice_connections WHERE email = ?").run(email);
+      return { connected: false };
+    }
+    voiceLab(db, email, code, labId);
+    if (action === "select") {
+      const result = db.prepare("UPDATE voice_connections SET name = ?, code = ?, lab_id = ? WHERE email = ?")
+        .run(actor.name, code, labId, email);
+      return { connected: Boolean(result.changes) };
+    }
+    const token = randomBytes(32).toString("base64url");
+    db.prepare(`INSERT INTO voice_connections (email, name, hash, code, lab_id) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(email) DO UPDATE SET name = excluded.name, hash = excluded.hash, code = excluded.code, lab_id = excluded.lab_id`)
+      .run(email, actor.name, hashVoiceToken(token), code, labId);
+    return { connected: true, token };
+  } finally {
+    db.close();
+  }
+}
+
+export function voiceConnection(token: string) {
+  const db = database();
+  try {
+    const row = db.prepare("SELECT email, name, code, lab_id FROM voice_connections WHERE hash = ?").get(hashVoiceToken(token));
+    if (!row) throw new WorkspaceError("Connect VoiceOS from your student lab page.", 401);
+    const actor = { email: String(row.email), name: String(row.name) };
+    return { actor, context: voiceLab(db, actor.email, String(row.code), String(row.lab_id)) };
+  } finally {
+    db.close();
+  }
+}
+
+export function executeLabCommand(actor: LabActor, command: LabCommand, voiceToken?: string) {
   const db = database();
   const email = actor.email.toLowerCase();
   try {
     db.exec("BEGIN IMMEDIATE");
+    if (voiceToken) {
+      const active = db.prepare("SELECT code, lab_id FROM voice_connections WHERE email = ? AND hash = ?").get(email, hashVoiceToken(voiceToken));
+      if (!active) throw new WorkspaceError("Connect VoiceOS from your student lab page.", 401);
+      if (command.action !== "contribute" || active.code !== command.code || active.lab_id !== command.labId) {
+        throw new WorkspaceError("The active VoiceOS lab changed. Start the reading again.", 409);
+      }
+    }
     const row = db.prepare("SELECT data FROM courses WHERE code = ?").get(command.code);
     let course: Course | undefined = row && JSON.parse(String(row.data));
     if (command.action === "createClass") {

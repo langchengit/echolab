@@ -83,6 +83,12 @@ label.check input { width: 18px; height: 18px }
 .lab-setup { width: min(100%, 720px); margin-inline: auto; gap: 16px }
 .lab-link, .page-back { align-self: flex-start }
 .page-back, .lab-list li a, .lab-list .row a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px }
+.lab-list .student-labs li { display: flex; padding: 0; border: 0 }
+.lab-list .student-labs .student-lab-tile { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 12px; min-height: 88px; padding: 16px; color: var(--ink); text-decoration: none; transition: background .15s, border-color .15s }
+.student-lab-tile:hover { background: var(--accent-soft); border-color: var(--focus) }
+.student-lab-tile strong { display: block; overflow-wrap: anywhere }
+.student-lab-tile small { display: block; margin-top: 4px }
+.student-lab-arrow { color: var(--accent-ink); font-size: 1.25rem }
 main { max-width: 1240px; margin: 0 auto; padding: 24px max(4vw, 16px) 64px; display: flex; flex-direction: column; gap: 16px }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
 .grow { flex: 1 1 220px }

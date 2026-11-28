@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ElementPassword } from "@/components/auth/ElementPassword";
 import { Button } from "@/components/ui/Button";
-import { DictationButton } from "@/components/ui/DictationButton";
 import { Icon } from "@/components/ui/Icon";
 import { PivotChart } from "@/components/charts/PivotChart";
 import { useBenchlog } from "@/context/BenchlogProvider";
@@ -114,7 +113,7 @@ export function LabSuite({ mode, courseCode, labId }: { mode: "student" | "profe
     const setup = professor && (labId === "new" || lab?.published === false);
     const title = setup ? (lab ? "Edit lab setup" : "Set up lab") : lab?.name ?? course?.name ?? courseCode;
     return <section className="lab-sheet lab-list" aria-labelledby="workspace-title" aria-busy={pending}>
-      <Link className="page-back" href={labId ? classPath : classesPath}>{labId ? course?.name ?? courseCode : "All classes"}</Link>
+      {labId && <Link className="page-back" href={classPath}>{course?.name ?? courseCode}</Link>}
       <h1 id="workspace-title">{title}</h1>
       {loadError && <p role="status">{loadError}</p>}
       {error && <p className="err" role="alert">{error}</p>}
@@ -129,7 +128,7 @@ export function LabSuite({ mode, courseCode, labId }: { mode: "student" | "profe
           ? <>
             {lab.weight !== undefined && <p>Lab weight {lab.weight}%</p>}
             {professor ? <ProfessorLab course={course} lab={lab} /> : course.groupId
-              ? <><WarningList course={course} visual={course.warnings.visual} audio={course.warnings.audio} /><StudentLab key={lab.id} course={course} lab={lab} submit={submit} /></>
+              ? <><VoiceLabConnection key={lab.id} code={course.code} labId={lab.id} /><WarningList course={course} visual={course.warnings.visual} audio={course.warnings.audio} /><StudentLab key={lab.id} course={course} lab={lab} submit={submit} /></>
               : <JoinGroup course={course} submit={submit} />}
           </>
           : <p>This lab is unavailable.</p>)}
@@ -166,32 +165,23 @@ export function LabSuite({ mode, courseCode, labId }: { mode: "student" | "profe
     </div>
     {showForm && <form className="card enrollment-form" onSubmit={addClass}>
       <h2>{professor ? "Create class" : "Join a class"}</h2>
-      {professor && <TextField name="name" label="Class name" dictation />}
-      <TextField name="code" label="Course code" dictation transcript={(spoken) => spoken.replace(/\b(?:dash|hyphen)\b/gi, "-").replace(/[.\s]/g, "")} />
+      {professor && <TextField name="name" label="Class name" />}
+      <TextField name="code" label="Course code" />
       <ElementPassword value={password} onChange={setPassword} />
       <Button type="submit" variant="primary" disabled={pending || password.length !== ELEMENT_CODE_LENGTH}>{professor ? "Create class" : "Join class"}</Button>
     </form>}
   </section>;
 }
 
-function TextField({ name, label, type = "text", required = true, dictation = false, defaultValue, transcript, maxLength = 90, min, max }: {
-  name: string; label: string; type?: string; required?: boolean; dictation?: boolean;
-  defaultValue?: string; transcript?: (spoken: string) => string; maxLength?: number; min?: number; max?: number;
+function TextField({ name, label, type = "text", required = true, defaultValue, maxLength = 90, min, max }: {
+  name: string; label: string; type?: string; required?: boolean; defaultValue?: string;
+  maxLength?: number; min?: number; max?: number;
 }) {
-  const input = useRef<HTMLInputElement>(null);
-  return <div className="lab-list">
-    <label className="field">{label}<input ref={input} name={name} type={type} required={required} defaultValue={defaultValue} maxLength={maxLength} min={min} max={max} step={type === "number" ? "any" : undefined} /></label>
-    {dictation && <DictationButton label={`Dictate ${label.toLowerCase()}`} onTranscript={(spoken) => {
-      if (!input.current) return;
-      input.current.value = transcript ? transcript(spoken) : type === "number" ? spoken.replace(/\.$/, "").replace(/\bpoint\b/gi, ".").replace(/\b(?:minus|negative)\b/gi, "-").replace(/\s/g, "") : spoken;
-    }} />}
-  </div>;
+  return <label className="field">{label}<input name={name} type={type} required={required} defaultValue={defaultValue} maxLength={maxLength} min={min} max={max} step={type === "number" ? "any" : undefined} /></label>;
 }
 
-function ActionForm({ title, button, act, children, disabled = false, voiceSubmit = false }: { title: string; button: string; act: (fields: FormData) => Promise<boolean>; children: ReactNode; disabled?: boolean; voiceSubmit?: boolean }) {
+function ActionForm({ title, button, act, children, disabled = false }: { title: string; button: string; act: (fields: FormData) => Promise<boolean>; children: ReactNode; disabled?: boolean }) {
   const [pending, setPending] = useState(false);
-  const [voiceMessage, setVoiceMessage] = useState("");
-  const formRef = useRef<HTMLFormElement>(null);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending || disabled) return;
@@ -203,17 +193,8 @@ function ActionForm({ title, button, act, children, disabled = false, voiceSubmi
       setPending(false);
     }
   }
-  return <form ref={formRef} className="card enrollment-form" onSubmit={submit}>
+  return <form className="card enrollment-form" onSubmit={submit}>
     <h3>{title}</h3>{children}<Button type="submit" disabled={pending || disabled}>{button}</Button>
-    {voiceSubmit && !pending && !disabled && <DictationButton label={'Voice submit · Say “submit reading”'} onTranscript={(spoken) => {
-      if (!/^submit reading[.!?]?$/i.test(spoken)) {
-        setVoiceMessage('Say “submit reading” when your values are ready.');
-        return;
-      }
-      setVoiceMessage("");
-      formRef.current?.requestSubmit();
-    }} />}
-    {voiceMessage && <p role="status">{voiceMessage}</p>}
   </form>;
 }
 
@@ -243,7 +224,7 @@ function ProfessorClass({ course, classPath, submit, pending }: { course: LabCla
         {course.groups.map((group) => "accessCode" in group && <GroupRoster key={group.id} group={group} pending={pending}
           remove={(email) => submit({ action: "removeGroupMember", code, groupId: group.id, email })} />)}
         <ActionForm title="New group" button="Create group" act={(fields) => submit({ action: "createGroup", code, name: text(fields, "name") })}>
-          <TextField name="name" label="Group name" dictation />
+          <TextField name="name" label="Group name" />
         </ActionForm>
       </section>
       <ActionForm title="Student warnings" button="Save preferences" act={(fields) => submit({ action: "warnings", code, visual: fields.has("visual"), audio: fields.has("audio") })}>
@@ -282,9 +263,8 @@ function LabBuilder({ code, lab, submit, classPath, done }: {
       if (success) done();
       return success;
     }}>
-      <TextField name="name" label="Lab name" defaultValue={lab?.name} dictation />
-      <TextField name="weight" label="Lab weight (%)" type="number" min={0} max={100} defaultValue={lab?.weight?.toString()} dictation
-        transcript={(spoken) => spoken.replace(/(?:\s*percent|%)[.!]?$/i, "").replace(/\.$/, "").replace(/\s*point\s*/gi, ".").trim()} />
+      <TextField name="name" label="Lab name" defaultValue={lab?.name} />
+      <TextField name="weight" label="Lab weight (%)" type="number" min={0} max={100} defaultValue={lab?.weight?.toString()} />
       <h3>Lab fields</h3>
       <ul className="lab-list">{criteria.map((rule, index) => <li className="row" key={JSON.stringify([rule.checkpoint, rule.metric])}>
         <span>{rule.checkpoint} · {rule.metric}{rule.unit && ` (${rule.unit})`}</span>
@@ -336,14 +316,13 @@ function LabFieldForm({ initial, otherFields, close, save }: {
     return true;
   }
   return <ActionForm title={initial ? "Edit lab field" : "Add lab field"} button="Save field" act={saveField}>
-      <TextField name="checkpoints" label="Checkpoints (comma-separated)" defaultValue={initial?.checkpoint} maxLength={5460} dictation
-        transcript={(spoken) => spoken.replace(/[.!?]$/, "").replace(/\s+and\s+/gi, ", ")} />
-      <TextField name="metric" label="Field name" defaultValue={initial?.metric} dictation />
+      <TextField name="checkpoints" label="Checkpoints (comma-separated)" defaultValue={initial?.checkpoint} maxLength={5460} />
+      <TextField name="metric" label="Field name" defaultValue={initial?.metric} />
       <label className="field">Data type<select value={type} onChange={(event) => setType(event.target.value === "text" ? "text" : "number")}><option value="number">Number</option><option value="text">Text</option></select></label>
-      <TextField name="unit" label="Unit" defaultValue={initial?.unit} maxLength={30} required={false} dictation />
+      <TextField name="unit" label="Unit" defaultValue={initial?.unit} maxLength={30} required={false} />
       {type === "number" && <div className="row">
-        <TextField name="min" label="Expected minimum" type="number" defaultValue={initial?.min?.toString()} required={false} dictation />
-        <TextField name="max" label="Expected maximum" type="number" defaultValue={initial?.max?.toString()} required={false} dictation />
+        <TextField name="min" label="Expected minimum" type="number" defaultValue={initial?.min?.toString()} required={false} />
+        <TextField name="max" label="Expected maximum" type="number" defaultValue={initial?.max?.toString()} required={false} />
       </div>}
       {error && <p className="err" role="alert">{error}</p>}
       <Button onClick={close}>Cancel field</Button>
@@ -406,12 +385,65 @@ function StudentClass({ course, classPath, submit }: { course: LabClassView; cla
       <p>{course.groups.find((group) => group.id === course.groupId)?.name}</p>
       <WarningList course={course} visual={course.warnings.visual} audio={course.warnings.audio} />
       {course.labs.length === 0 && <p className="muted">Your instructor has not published a lab yet.</p>}
-      <ul className="lab-list">{course.labs.map((lab) => <li key={lab.id} className="row">
-        <Link href={`${classPath}/labs/${lab.id}`}>{lab.name}</Link>
-        {lab.weight !== undefined && <span className="muted">{lab.weight}%</span>}
+      <ul className="class-grid student-labs">{course.labs.map((lab) => <li key={lab.id}>
+        <Link className="card student-lab-tile" href={`${classPath}/labs/${lab.id}`}>
+          <span><strong>{lab.name}</strong>{lab.weight !== undefined && <small className="muted">{lab.weight}% of course grade</small>}</span>
+          <span className="student-lab-arrow" aria-hidden="true">→</span>
+        </Link>
       </li>)}</ul>
     </>}
   </div>;
+}
+
+async function updateVoiceLab(code: string, labId: string, action: "connect" | "select" | "disconnect", signal?: AbortSignal) {
+  const response = await fetch("/api/voice-lab", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, code, labId }), signal,
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Could not update VoiceOS.");
+  return data as { connected: boolean; token?: string };
+}
+
+function VoiceLabConnection({ code, labId }: { code: string; labId: string }) {
+  const [connected, setConnected] = useState<boolean | null>(null);
+  const [token, setToken] = useState("");
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void updateVoiceLab(code, labId, "select", controller.signal)
+      .then((data) => setConnected(data.connected))
+      .catch((error) => { if (!controller.signal.aborted) setError(error.message); });
+    return () => controller.abort();
+  }, [code, labId]);
+
+  async function change(action: "connect" | "disconnect") {
+    setPending(true);
+    setError("");
+    try {
+      const data = await updateVoiceLab(code, labId, action);
+      setConnected(data.connected);
+      setToken(data.token ?? "");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not update VoiceOS.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return <details className="card enrollment-form" open={token ? true : undefined}>
+    <summary>VoiceOS</summary>
+    {connected && <p>Say “Echo, log this data” in VoiceOS Agent Mode.</p>}
+    {connected === false && <p>Generate a connection key to link your VoiceOS custom command.</p>}
+    <div className="row">
+      <Button size="sm" disabled={pending || (connected === null && !error)} onClick={() => void change("connect")}>{connected ? "Replace connection key" : "Generate connection key"}</Button>
+      {connected && <Button size="sm" disabled={pending} onClick={() => void change("disconnect")}>Disconnect</Button>}
+    </div>
+    {token && <label className="field">Copy this key to ECHOLAB_VOICE_TOKEN on your VoiceOS computer
+      <input readOnly value={token} onFocus={(event) => event.currentTarget.select()} />
+    </label>}
+    {error && <p className="err" role="alert">{error}</p>}
+  </details>;
 }
 
 function StudentLab({ course, lab, submit }: { course: LabClassView; lab: Lab; submit: Submit }) {
@@ -422,14 +454,14 @@ function StudentLab({ course, lab, submit }: { course: LabClassView; lab: Lab; s
     <label className="field">Checkpoint<select value={checkpoint} onChange={(event) => setCheckpoint(event.target.value)}>
       {checkpoints.map((label) => <option key={label}>{label}</option>)}
     </select></label>
-    <ActionForm key={checkpoint} title="Record reading" button="Save reading" voiceSubmit act={(fields) => submit({
+    <ActionForm key={checkpoint} title="Record reading" button="Save reading" act={(fields) => submit({
       action: "contribute", code: course.code, labId: lab.id, checkpoint,
       values: Object.fromEntries(rules.map((rule, index) => {
         const value = text(fields, String(index));
         return [rule.metric, rule.type === "number" && value.trim() ? Number(value) : value.trim()];
       })),
     })}>
-      {rules.map((rule, index) => <TextField key={rule.metric} name={String(index)} label={rule.unit ? `${rule.metric} (${rule.unit})` : rule.metric} type={rule.type === "number" ? "number" : "text"} maxLength={500} dictation />)}
+      {rules.map((rule, index) => <TextField key={rule.metric} name={String(index)} label={rule.unit ? `${rule.metric} (${rule.unit})` : rule.metric} type={rule.type === "number" ? "number" : "text"} maxLength={500} />)}
     </ActionForm>
     <Contributions course={course} lab={lab} />
   </section>;

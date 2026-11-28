@@ -16,7 +16,7 @@ interface Props {
   inputRef: RefObject<HTMLInputElement | null>;
 }
 
-/** Student-only: type or dictate a reading. Asks for the sample if it was left out. */
+/** Student-only reading entry. Asks for the sample if it was left out. */
 export function AddReadingForm({ group, text, onTextChange, inputRef }: Props) {
   const { entries, addReading } = useBenchlog();
   const [error, setError] = useState("");

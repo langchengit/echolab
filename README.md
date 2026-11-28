@@ -26,6 +26,14 @@ The app reads optional `benchlog_group` (`A`, `B`, `C`) and `benchlog_role` (`te
 
 ## VoiceOS
 
+### Student labs from another computer
+
+Open a published lab after joining its group. Expand **VoiceOS** and generate a connection key. On the computer running VoiceOS, set `ECHOLAB_VOICE_URL` to the HTTPS address of the EchoLab site and `ECHOLAB_VOICE_TOKEN` to that key in the VoiceOS command's environment or the project's `.env.local`. Use the custom Command integration described below and reload it after changing the settings.
+
+Open the lab you want to log to and say “Echo, log this data” in VoiceOS Agent Mode, followed by your measurements. EchoLab uses the most recently opened student lab, asks for any missing fields, and saves after you confirm the readback aloud. To revoke a key, use **Disconnect** on the lab page.
+
+### Same-computer integration and sample readings
+
 Add `BENCHLOG_VOICE_EMAIL`, `BENCHLOG_VOICE_COURSE`, and `BENCHLOG_VOICE_GROUP` to `.env.local`. Use your Benchlog sign-in email and the class and group you joined. By default, observation readings require color, shape, condensation, and smell. Set `BENCHLOG_OBSERVATION_FIELDS` to a JSON array of field names to match your instructor's requirements, then restart the VoiceOS integration.
 
 In VoiceOS, add EchoLab under **Apps → Custom** as a local Command integration. Point the command to the project directory. For example on Windows:
@@ -42,7 +50,7 @@ Confirmed entries appear under **VoiceOS readings** for the matching account, co
 
 Choose **Professor** on the sign-in page to open the professor dashboard. Sign out and sign back in to change workspaces. Create a class with an element password, then add managers by account email. EchoLab generates a three-element code for each new group and displays it as periodic-table tiles in the dashboard.
 
-Open a class, then select **Set up lab** to enter its name, percentage weight, and checkpoint fields on a dedicated page. Numeric fields can specify units and expected minimums and maximums. Save the lab as a draft, then select **Publish lab** from the class page when students can start submitting. Students join the class and group, then open a published lab to record readings. With browser dictation, they can fill the fields, review the values, and use **Voice submit** to say “submit reading.” **Graph readings** shows average numeric readings by checkpoint. Professors can see range warnings and choose whether students receive visual warnings, audio warnings, or both.
+Open a class, then select **Set up lab** to enter its name, percentage weight, and checkpoint fields on a dedicated page. Numeric fields can specify units and expected minimums and maximums. Save the lab as a draft, then select **Publish lab** from the class page when students can start submitting. Students join the class and group, then open a published lab to record readings. **Graph readings** shows average numeric readings by checkpoint. Professors can see range warnings and choose whether students receive visual warnings, audio warnings, or both.
 
 The professor workspace uses `.benchlog/workspace.sqlite` on the EchoLab host. For VoiceOS on that same host, set `ECHOLAB_VOICE_EMAIL` to your account email and reload the custom app. In Agent Mode, professors can ask EchoLab to draft a lab and then publish the saved draft by name. Students can say “Ask EchoLab to submit a reading for Density Lab in CHEM-204” and confirm the readback to save it.
 
