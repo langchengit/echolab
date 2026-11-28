@@ -5,19 +5,22 @@ import { useRouter } from "next/navigation";
 import type { Role } from "@/types";
 import { useBenchlog } from "@/context/BenchlogProvider";
 import { homeFor, siteConfig } from "@/lib/config";
-import { DEMO_USERS } from "@/services/sampleData";
+import { checkPassword, DEMO_USERS } from "@/services/sampleData";
 import { Button } from "@/components/ui/Button";
 import { Segmented } from "@/components/ui/Segmented";
+import { ElementPassword } from "./ElementPassword";
+
+const PASSWORD_LENGTH = 3;
 
 export function LoginForm() {
   const { signIn } = useBenchlog();
   const router = useRouter();
   const [role, setRole] = useState<Role>("student");
   const [email, setEmail] = useState(DEMO_USERS.student.email);
-  const [pw, setPw] = useState("benchlog-demo");
-  const [showPw, setShowPw] = useState(false);
+  const [password, setPassword] = useState<string[]>([]);
   const [code, setCode] = useState("CHEM-11B");
   const [err, setErr] = useState("");
+  const [shaking, setShaking] = useState(false);
 
   function changeRole(r: Role) {
     setRole(r);
@@ -27,13 +30,23 @@ export function LoginForm() {
 
   function submit(ev: FormEvent) {
     ev.preventDefault();
+    attempt(password);
+  }
+
+  /** Runs on submit and automatically once the last element is picked. */
+  function attempt(password: string[]) {
     let e = "";
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) e = "Enter your school email, like name@school.edu.";
-    else if (pw.length < 6) e = "Password needs at least 6 characters.";
+    else if (password.length !== PASSWORD_LENGTH) e = `Pick ${PASSWORD_LENGTH} elements for your password.`;
     else if (role === "student" && !code.trim()) e = "Enter the class code your teacher gave you.";
     setErr(e);
     if (e) return;
-    // TODO: replace with a real sign-in request.
+    if (!checkPassword(password)) {
+      setErr("That combination isn’t right. Try again.");
+      setShaking(true); // cleared, along with the password, when the shake ends
+      return;
+    }
+    // TODO: send email + password.join("-") to a real sign-in endpoint.
     const user = signIn(role);
     router.push(homeFor(user.role));
   }
@@ -59,31 +72,32 @@ export function LoginForm() {
           { value: "teacher", label: "Teacher" },
         ]}
       />
-      <label className="field">
-        Email
-        <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
-      </label>
-      <label className="field">
-        Password
-        <span className="row" style={{ flexWrap: "nowrap" }}>
-          <input
-            type={showPw ? "text" : "password"}
-            autoComplete="current-password"
-            value={pw}
-            onChange={(e) => setPw(e.target.value)}
-            style={{ flex: 1 }}
-          />
-          <Button onClick={() => setShowPw((s) => !s)} aria-label={showPw ? "Hide password" : "Show password"}>
-            {showPw ? "Hide" : "Show"}
-          </Button>
-        </span>
-      </label>
-      {role === "student" && (
+      <div className="form-grid">
         <label className="field">
-          Class code
-          <input type="text" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} style={{ textTransform: "uppercase" }} />
+          Email
+          <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
-      )}
+        {role === "student" && (
+          <label className="field">
+            Class code
+            <input type="text" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} style={{ textTransform: "uppercase" }} />
+          </label>
+        )}
+      </div>
+      <ElementPassword
+        value={password}
+        onChange={(v) => {
+          setPassword(v);
+          if (v.length === PASSWORD_LENGTH) attempt(v);
+          else if (err) setErr("");
+        }}
+        length={PASSWORD_LENGTH}
+        shaking={shaking}
+        onShakeEnd={() => {
+          setShaking(false);
+          setPassword([]);
+        }}
+      />
       <div className="err" role="alert">
         {err}
       </div>
@@ -91,7 +105,7 @@ export function LoginForm() {
         Sign in
       </Button>
       <p className="note" style={{ margin: 0 }}>
-        Demo build with sample accounts filled in. Real sign-in runs on your server.
+        Demo build: the sample password is C · Fe · Au. Real sign-in runs on your server.
       </p>
     </form>
   );

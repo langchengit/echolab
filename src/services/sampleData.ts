@@ -44,3 +44,9 @@ export function buildSampleEntries(): Entry[] {
   }
   return entries;
 }
+
+/** Demo-only password check. Replace with a request to your sign-in endpoint. */
+export const DEMO_PASSWORD = ["C", "Fe", "Au"];
+export function checkPassword(symbols: string[]) {
+  return symbols.length === DEMO_PASSWORD.length && symbols.every((s, i) => s === DEMO_PASSWORD[i]);
+}

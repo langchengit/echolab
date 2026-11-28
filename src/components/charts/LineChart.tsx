@@ -116,7 +116,7 @@ export function LineChart({ series, label }: { series: Series[]; label: string }
             tipRows.map(({ s, p }) => (
               <div key={s.key} style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: "space-between" }}>
                 <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <i style={{ width: 10, height: 3, borderRadius: 2, background: s.color }} />
+                  <i style={{ width: 10, height: 3, background: s.color }} />
                   {s.name}
                   {p.flag && <span style={{ color: "var(--warn-ink)" }}>check</span>}
                 </span>
