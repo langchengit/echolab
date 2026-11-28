@@ -1,6 +1,6 @@
 # Benchlog
 
-Benchlog is a Next.js lab notebook. Accounts use Supabase Auth. Lab readings and class rosters use the included sample data, and edits reset when the workspace reloads.
+Benchlog is a Next.js lab notebook. Accounts use Supabase Auth. Classes use sample rosters and start with no readings.
 
 ## Run locally
 
@@ -23,6 +23,20 @@ For confirmation emails to arbitrary recipients, configure a custom SMTP provide
 After signing in, add a sample class from the Classes page. Use course code `CHEM-11B` and select C → Fe → Au. Students enter their assigned group's element password before opening Readings. Group A uses H → He → Li, Group B uses N → O → Ne, and Group C uses Mg → Al → Si.
 
 The app reads optional `benchlog_group` (`A`, `B`, `C`) and `benchlog_role` (`teacher`) values from administrator-managed Supabase `app_metadata`. Set those through Supabase's [server-side admin API](https://supabase.com/docs/reference/javascript/auth-admin-updateuserbyid). New accounts default to Group A unless a course provides a sample assignment. Teachers can change the sample roster assignments in the class overview. Enrollments and sample assignment changes are stored in the current browser.
+
+## VoiceOS
+
+Add `BENCHLOG_VOICE_EMAIL`, `BENCHLOG_VOICE_COURSE`, and `BENCHLOG_VOICE_GROUP` to `.env.local`. Use your Benchlog sign-in email and the class and group you joined. By default, observation readings require color, shape, condensation, and smell. Set `BENCHLOG_OBSERVATION_FIELDS` to a JSON array of field names to match your instructor's requirements, then restart the VoiceOS integration.
+
+In VoiceOS, add Benchlog under **Apps → Custom** as a local Command integration. Point the command to the project directory. For example on Windows:
+
+```text
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types "C:\Users\spenc\VSCode\cheese-eaters\scripts\voiceos.mts"
+```
+
+In Agent Mode, say “Ask Benchlog to add sample 6 at 20 minutes, absorbance 0.47.” For observations, try “Log observations for sample 2. The color is blue and there's condensation.” The tools ask for required details, request a readback, and require a new confirmation after any correction.
+
+Confirmed entries appear under **VoiceOS readings** for the matching account, course, and group. The local MCP server stores them in `.benchlog/`, and the local Benchlog app reads those records. Keep VoiceOS running on the same computer as Benchlog for this setup.
 
 ## Checks
 

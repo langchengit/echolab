@@ -4,10 +4,11 @@
 // Swap the in-memory pieces for real API calls when a backend exists.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { AddResult, Enrollment, Entry, EntryStatus, GroupSelection, ParsedReading, ToastState, User } from "@/types";
-import { SAMPLES, TIMEPOINTS, WAVELENGTH_NM } from "@/lib/config";
+import { WAVELENGTH_NM } from "@/lib/config";
 import { isFlagged, isLive, nextTimepoint } from "@/lib/readings";
+import { validateReadingValues } from "@/lib/readingValidation";
 import { nowTime } from "@/lib/utils";
-import { assignedGroup, buildSampleEntries, checkPassword, DEMO_COURSES, GROUP_PASSWORDS } from "@/services/sampleData";
+import { assignedGroup, checkPassword, DEMO_COURSES, GROUP_PASSWORDS } from "@/services/sampleData";
 
 interface BenchlogContextValue {
   user: User;
@@ -64,10 +65,7 @@ export function BenchlogProvider({ children, user }: { children: ReactNode; user
     }
   }, [saved, unsaved, user.email, user.defaultGroup]);
   const [activeCode, setActiveCode] = useState<string | null>(null);
-  const [courseEntries, setCourseEntries] = useState<Record<string, Entry[]>>(() => ({
-    "CHEM-11B": buildSampleEntries(),
-    "CHEM-12A": [],
-  }));
+  const [courseEntries, setCourseEntries] = useState<Record<string, Entry[]>>({});
   const entries = (activeCode ? courseEntries[activeCode] : undefined) ?? EMPTY_ENTRIES;
   const setEntries = useCallback((update: (entries: Entry[]) => Entry[]) => {
     if (activeCode) setCourseEntries((previous) => ({ ...previous, [activeCode]: update(previous[activeCode] ?? []) }));
@@ -75,7 +73,7 @@ export function BenchlogProvider({ children, user }: { children: ReactNode; user
   const [group, setGroup] = useState<GroupSelection>("A");
   const [toast, setToast] = useState<ToastState | null>(null);
   const undoStack = useRef<{ id: number; replaced?: number }[]>([]);
-  const nextId = useRef(courseEntries["CHEM-11B"].length + 1);
+  const nextId = useRef(1);
 
   useEffect(() => {
     if (!toast) return;
@@ -128,11 +126,10 @@ export function BenchlogProvider({ children, user }: { children: ReactNode; user
       if (!activeCode) return { error: "Open a class first." };
       const g = group === "ALL" ? "A" : group;
       const tp = p.tp ?? nextTimepoint(entries, g);
-      if (!TIMEPOINTS.includes(tp)) return { error: `There is no ${tp}-minute timepoint. Use ${TIMEPOINTS.join(", ")}.` };
       if (p.v == null) return { error: "I didn’t catch a number. Try “Sample 6, 0.47”." };
-      if (p.v < 0 || p.v > 4) return { error: "Absorbance should be between 0 and 4." };
+      const validationError = validateReadingValues(p.s, tp, p.v);
+      if (validationError) return { error: validationError };
       if (p.s == null) return { needsSample: { tp, v: p.v } };
-      if (!SAMPLES.includes(p.s)) return { error: `This run has samples 1 to ${SAMPLES.length}.` };
 
       const prev = entries.find((e) => e.g === g && e.s === p.s && e.tp === tp && isLive(e));
       const entry: Entry = {

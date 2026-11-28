@@ -8,6 +8,7 @@ import { useTablePrefs } from "@/hooks/useTablePrefs";
 import { AddReadingForm } from "@/components/readings/AddReadingForm";
 import { ColumnsMenu } from "@/components/readings/ColumnsMenu";
 import { ReadingsTable, type RowAction } from "@/components/readings/ReadingsTable";
+import { VoiceReadings } from "@/components/readings/VoiceReadings";
 import { GroupPicker } from "@/components/ui/GroupPicker";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
@@ -67,40 +68,43 @@ export default function ReadingsPage() {
 
       {user.role === "student" && <AddReadingForm group={g} text={say} onTextChange={setSay} inputRef={sayRef} />}
 
-      <div className="row">
-        <input type="text" className="grow" placeholder="Search sample, person or value" aria-label="Search readings" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <label className="field inline">
-          Group by
-          <select value={prefs.groupBy} onChange={(e) => prefs.setGroupBy(e.target.value as GroupByKey)}>
-            <option value="">None</option>
-            <option value="s">Sample</option>
-            <option value="tp">Timepoint</option>
-            <option value="by">Person</option>
-          </select>
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={flaggedOnly} onChange={(e) => setFlaggedOnly(e.target.checked)} />
-          Needs a check
-        </label>
-        <ColumnsMenu cols={prefs.cols} onToggle={prefs.toggleColumn} onMove={prefs.moveColumn} onMoveByKey={prefs.moveColumnByKey} />
-        <Button onClick={copyCsv}>
-          <Icon name="copy" />
-          Copy CSV
-        </Button>
-      </div>
+      {activeCode && <VoiceReadings key={`${activeCode}:${g}`} course={activeCode} group={g} />}
+      {entries.some((entry) => entry.g === g) && <>
+        <div className="row">
+          <input type="text" className="grow" placeholder="Search sample, person or value" aria-label="Search readings" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <label className="field inline">
+            Group by
+            <select value={prefs.groupBy} onChange={(e) => prefs.setGroupBy(e.target.value as GroupByKey)}>
+              <option value="">None</option>
+              <option value="s">Sample</option>
+              <option value="tp">Timepoint</option>
+              <option value="by">Person</option>
+            </select>
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={flaggedOnly} onChange={(e) => setFlaggedOnly(e.target.checked)} />
+            Needs a check
+          </label>
+          <ColumnsMenu cols={prefs.cols} onToggle={prefs.toggleColumn} onMove={prefs.moveColumn} onMoveByKey={prefs.moveColumnByKey} />
+          <Button onClick={copyCsv}>
+            <Icon name="copy" />
+            Copy CSV
+          </Button>
+        </div>
 
-      <ReadingsTable
-        rows={rows}
-        cols={prefs.cols}
-        role={user.role}
-        sort={sort}
-        groupBy={prefs.groupBy}
-        emptyMessage={query || flaggedOnly ? "No readings match. Clear the search or filter." : "No readings yet. Say “Sample 1, 0.40” to add the first one."}
-        onSort={(k) => setSort((s) => (s.k === k ? { k, d: s.d === 1 ? -1 : 1 } : { k, d: k === "v" ? -1 : 1 }))}
-        onAction={onAction}
-        onReorder={prefs.moveColumnByKey}
-      />
-      <p className="note">Sample data for a demo class. Drag column headers to rearrange them. Every edit keeps the earlier value in history.</p>
+        <ReadingsTable
+          rows={rows}
+          cols={prefs.cols}
+          role={user.role}
+          sort={sort}
+          groupBy={prefs.groupBy}
+          emptyMessage={query || flaggedOnly ? "No readings match. Clear the search or filter." : "No readings yet. Say “Sample 1, 0.40” to add the first one."}
+          onSort={(k) => setSort((s) => (s.k === k ? { k, d: s.d === 1 ? -1 : 1 } : { k, d: k === "v" ? -1 : 1 }))}
+          onAction={onAction}
+          onReorder={prefs.moveColumnByKey}
+        />
+        <p className="note">Drag column headers to rearrange them. Every edit keeps the earlier value in history.</p>
+      </>}
     </>
   );
 }
