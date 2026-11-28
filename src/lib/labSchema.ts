@@ -18,6 +18,8 @@ export const criterionSchema = z.object({
 }).refine((rule) => rule.min === undefined || rule.max === undefined || rule.min <= rule.max, "Minimum must be at most the maximum.")
   .refine((rule) => rule.type === "number" || (rule.min === undefined && rule.max === undefined), "A text field cannot have a numeric range.");
 
+const labDetails = { code, name: title, weight: z.number().min(0).max(100).optional(), criteria: z.array(criterionSchema).min(1).max(60) };
+
 export const labCommand = z.discriminatedUnion("action", [
   z.object({ action: z.literal("createClass"), code, name: title, password }),
   z.object({ action: z.literal("joinClass"), code, password }),
@@ -25,7 +27,9 @@ export const labCommand = z.discriminatedUnion("action", [
   z.object({ action: z.literal("createGroup"), code, name: title }),
   z.object({ action: z.literal("joinGroup"), code, groupCode: z.union([password, legacyGroupCode]) }),
   z.object({ action: z.literal("removeGroupMember"), code, groupId: identifier, email: z.email().trim().toLowerCase() }),
-  z.object({ action: z.literal("createLab"), code, name: title, criteria: z.array(criterionSchema).min(1).max(60) }),
+  z.object({ action: z.literal("createLab"), ...labDetails }),
+  z.object({ action: z.literal("updateLab"), labId: identifier, ...labDetails }),
+  z.object({ action: z.literal("publishLab"), code, labId: identifier }),
   z.object({ action: z.literal("warnings"), code, visual: z.boolean(), audio: z.boolean() }),
   z.object({
     action: z.literal("contribute"), code, labId: identifier, checkpoint: title,
@@ -39,7 +43,7 @@ export type Criterion = z.infer<typeof criterionSchema>;
 export interface CourseGroup { id: string; name: string; accessCode: string[] | string }
 export interface GroupMember { email: string; name: string }
 export interface ManagedCourseGroup extends CourseGroup { members: GroupMember[] }
-export interface Lab { id: string; name: string; criteria: Criterion[] }
+export interface Lab { id: string; name: string; weight?: number; criteria: Criterion[]; published?: boolean }
 export interface LabWarning { id: string; text: string }
 export interface Contribution {
   id: string;

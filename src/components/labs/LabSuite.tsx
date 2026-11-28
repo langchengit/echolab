@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ElementPassword } from "@/components/auth/ElementPassword";
 import { Button } from "@/components/ui/Button";
 import { DictationButton } from "@/components/ui/DictationButton";
+import { Icon } from "@/components/ui/Icon";
+import { PivotChart } from "@/components/charts/PivotChart";
 import { useBenchlog } from "@/context/BenchlogProvider";
 import { ELEMENTS, ELEMENT_CODE_LENGTH } from "@/lib/elements";
 import type { Criterion, Lab, LabClassView, LabCommand, ManagedCourseGroup } from "@/lib/labSchema";
@@ -13,17 +16,18 @@ import { DEMO_COURSES } from "@/services/sampleData";
 type Submit = (command: LabCommand) => Promise<boolean>;
 const text = (fields: FormData, name: string) => String(fields.get(name) ?? "");
 
-export function LabSuite({ mode }: { mode: "student" | "professor" }) {
+export function LabSuite({ mode, courseCode, labId }: { mode: "student" | "professor"; courseCode?: string; labId?: string }) {
   const professor = mode === "professor";
   const { user, enrollments, addCourse, openCourse } = useBenchlog();
   const router = useRouter();
-  const [courses, setCourses] = useState<LabClassView[]>([]);
-  const [selected, setSelected] = useState("");
+  const [courses, setCourses] = useState<LabClassView[] | null>(null);
   const [password, setPassword] = useState<string[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [pending, setPending] = useState(false);
+  const classesPath = professor ? "/professor" : "/classes";
+  const classPath = `${classesPath}/${encodeURIComponent(courseCode ?? "")}`;
   const query = `/api/lab-workspace?mode=${mode}`;
   const mutation = useRef(false);
   const revision = useRef(0);
@@ -71,12 +75,19 @@ export function LabSuite({ mode }: { mode: "student" | "professor" }) {
         if (failure) throw new Error(failure);
         return true;
       }
-      if (!response.ok) throw new Error(payload.error || "Could not save changes.");
+      if (!response.ok) {
+        if (payload.error?.startsWith("Invalid discriminator value")) {
+          throw new Error("The lab server is running an older version. Restart it with the current app and try again.");
+        }
+        throw new Error(payload.error || "Could not save changes.");
+      }
       const updated: LabClassView = payload.course;
-      setCourses((previous) => previous.some((course) => course.code === updated.code)
+      setCourses((previous) => previous?.some((course) => course.code === updated.code)
         ? previous.map((course) => course.code === updated.code ? updated : course)
-        : [...previous, updated]);
-      setSelected(updated.code);
+        : [...(previous ?? []), updated]);
+      if (command.action === "createClass" || command.action === "joinClass") {
+        router.push(`${classesPath}/${encodeURIComponent(updated.code)}`);
+      }
       return true;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not save changes.");
@@ -97,10 +108,37 @@ export function LabSuite({ mode }: { mode: "student" | "professor" }) {
     if (ok) { setPassword([]); setShowForm(false); }
   }
 
-  const course = courses.find((item) => item.code === selected) ?? courses[0];
+  if (courseCode) {
+    const course = courses?.find((item) => item.code === courseCode.toUpperCase());
+    const lab = course?.labs.find((item) => item.id === labId);
+    const setup = professor && (labId === "new" || lab?.published === false);
+    const title = setup ? (lab ? "Edit lab setup" : "Set up lab") : lab?.name ?? course?.name ?? courseCode;
+    return <section className="lab-sheet lab-list" aria-labelledby="workspace-title" aria-busy={pending}>
+      <Link className="page-back" href={labId ? classPath : classesPath}>{labId ? course?.name ?? courseCode : "All classes"}</Link>
+      <h1 id="workspace-title">{title}</h1>
+      {loadError && <p role="status">{loadError}</p>}
+      {error && <p className="err" role="alert">{error}</p>}
+      {!courses && !loadError && <p role="status">Loading class…</p>}
+      {courses && !course && <p>This class is unavailable.</p>}
+      {course && !labId && (professor
+        ? <ProfessorClass course={course} classPath={classPath} submit={submit} pending={pending} />
+        : <StudentClass course={course} classPath={classPath} submit={submit} />)}
+      {course && labId && (setup
+        ? <LabBuilder key={labId} code={course.code} lab={lab} submit={submit} classPath={classPath} done={() => router.push(classPath)} />
+        : lab
+          ? <>
+            {lab.weight !== undefined && <p>Lab weight {lab.weight}%</p>}
+            {professor ? <ProfessorLab course={course} lab={lab} /> : course.groupId
+              ? <><WarningList course={course} visual={course.warnings.visual} audio={course.warnings.audio} /><StudentLab key={lab.id} course={course} lab={lab} submit={submit} /></>
+              : <JoinGroup course={course} submit={submit} />}
+          </>
+          : <p>This lab is unavailable.</p>)}
+    </section>;
+  }
+
   return <section className="lab-sheet lab-list" aria-labelledby="workspace-title">
     {!professor && user.institution && <p className="muted">{user.institution}</p>}
-    <h1 id="workspace-title">{professor ? "Professor dashboard" : "Your classes"}</h1>
+    <h1 id="workspace-title">Your classes</h1>
     {loadError && <p role="status">{loadError}</p>}
     {error && <p className="err" role="alert">{error}</p>}
     <div className="class-grid">
@@ -117,34 +155,43 @@ export function LabSuite({ mode }: { mode: "student" | "professor" }) {
           <span className="class-instructor muted">{demo.instructor}</span>
         </button>;
       })}
-      {courses.map((item) => <button key={item.code} type="button" className="card class-tile" onClick={() => setSelected(item.code)} aria-pressed={course?.code === item.code}>
+      {courses?.map((item) => <Link key={item.code} className="card class-tile" href={`${classesPath}/${encodeURIComponent(item.code)}`}>
         <strong>{item.name}<small className="muted">{item.code}</small></strong>
         {!professor && item.needsNewGroup && <span className="class-mark">Join a new group</span>}
         <span className="class-instructor muted">{item.instructor}</span>
-      </button>)}
+      </Link>)}
       <button type="button" className="card class-tile add-tile" aria-expanded={showForm} onClick={() => setShowForm((open) => !open)}>
         <span aria-hidden="true">+</span>{professor ? "Create class" : "Join a class"}
       </button>
     </div>
     {showForm && <form className="card enrollment-form" onSubmit={addClass}>
       <h2>{professor ? "Create class" : "Join a class"}</h2>
-      {professor && <TextField name="name" label="Class name" />}
-      <TextField name="code" label="Course code" />
+      {professor && <TextField name="name" label="Class name" dictation />}
+      <TextField name="code" label="Course code" dictation transcript={(spoken) => spoken.replace(/\b(?:dash|hyphen)\b/gi, "-").replace(/[.\s]/g, "")} />
       <ElementPassword value={password} onChange={setPassword} />
       <Button type="submit" variant="primary" disabled={pending || password.length !== ELEMENT_CODE_LENGTH}>{professor ? "Create class" : "Join class"}</Button>
     </form>}
-    {course && <div key={course.code} aria-busy={pending}>
-      {professor ? <ProfessorClass course={course} submit={submit} pending={pending} /> : <StudentClass course={course} submit={submit} />}
-    </div>}
   </section>;
 }
 
-function TextField({ name, label, type = "text", required = true }: { name: string; label: string; type?: string; required?: boolean }) {
-  return <label className="field">{label}<input name={name} type={type} required={required} maxLength={90} step={type === "number" ? "any" : undefined} /></label>;
+function TextField({ name, label, type = "text", required = true, dictation = false, defaultValue, transcript, maxLength = 90, min, max }: {
+  name: string; label: string; type?: string; required?: boolean; dictation?: boolean;
+  defaultValue?: string; transcript?: (spoken: string) => string; maxLength?: number; min?: number; max?: number;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  return <div className="lab-list">
+    <label className="field">{label}<input ref={input} name={name} type={type} required={required} defaultValue={defaultValue} maxLength={maxLength} min={min} max={max} step={type === "number" ? "any" : undefined} /></label>
+    {dictation && <DictationButton label={`Dictate ${label.toLowerCase()}`} onTranscript={(spoken) => {
+      if (!input.current) return;
+      input.current.value = transcript ? transcript(spoken) : type === "number" ? spoken.replace(/\.$/, "").replace(/\bpoint\b/gi, ".").replace(/\b(?:minus|negative)\b/gi, "-").replace(/\s/g, "") : spoken;
+    }} />}
+  </div>;
 }
 
-function ActionForm({ title, button, act, children, disabled = false }: { title: string; button: string; act: (fields: FormData) => Promise<boolean>; children: ReactNode; disabled?: boolean }) {
+function ActionForm({ title, button, act, children, disabled = false, voiceSubmit = false }: { title: string; button: string; act: (fields: FormData) => Promise<boolean>; children: ReactNode; disabled?: boolean; voiceSubmit?: boolean }) {
   const [pending, setPending] = useState(false);
+  const [voiceMessage, setVoiceMessage] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending || disabled) return;
@@ -156,16 +203,35 @@ function ActionForm({ title, button, act, children, disabled = false }: { title:
       setPending(false);
     }
   }
-  return <form className="card enrollment-form" onSubmit={submit}>
+  return <form ref={formRef} className="card enrollment-form" onSubmit={submit}>
     <h3>{title}</h3>{children}<Button type="submit" disabled={pending || disabled}>{button}</Button>
+    {voiceSubmit && !pending && !disabled && <DictationButton label={'Voice submit · Say “submit reading”'} onTranscript={(spoken) => {
+      if (!/^submit reading[.!?]?$/i.test(spoken)) {
+        setVoiceMessage('Say “submit reading” when your values are ready.');
+        return;
+      }
+      setVoiceMessage("");
+      formRef.current?.requestSubmit();
+    }} />}
+    {voiceMessage && <p role="status">{voiceMessage}</p>}
   </form>;
 }
 
-function ProfessorClass({ course, submit, pending }: { course: LabClassView; submit: Submit; pending: boolean }) {
+function ProfessorClass({ course, classPath, submit, pending }: { course: LabClassView; classPath: string; submit: Submit; pending: boolean }) {
   const { code } = course;
   return <div className="lab-list">
-    <h2>{course.name}</h2>
     <p>Course password <strong>{course.password?.join(" · ")}</strong></p>
+    <section className="card enrollment-form">
+      <h2>Labs</h2>
+      <Link className="btn primary lab-link" href={`${classPath}/labs/new`}>Set up lab</Link>
+      {course.labs.length === 0 && <p className="muted">Create a lab to start collecting readings.</p>}
+      {course.labs.map((lab) => <div className="row" key={lab.id}>
+        <Link href={`${classPath}/labs/${lab.id}`}>{lab.name}</Link>
+        {lab.weight !== undefined && <span className="muted">{lab.weight}%</span>}
+        <span className="muted">{lab.published === false ? "Draft" : "Published"}</span>
+        {lab.published === false && <Button size="sm" disabled={pending} onClick={() => void submit({ action: "publishLab", code, labId: lab.id })}>Publish lab</Button>}
+      </div>)}
+    </section>
     <WarningList course={course} visual audio />
     <div className="lab-grid">
       <ActionForm title="Class managers" button="Add manager" act={(fields) => submit({ action: "inviteManager", code, email: text(fields, "email") })}>
@@ -177,7 +243,7 @@ function ProfessorClass({ course, submit, pending }: { course: LabClassView; sub
         {course.groups.map((group) => "accessCode" in group && <GroupRoster key={group.id} group={group} pending={pending}
           remove={(email) => submit({ action: "removeGroupMember", code, groupId: group.id, email })} />)}
         <ActionForm title="New group" button="Create group" act={(fields) => submit({ action: "createGroup", code, name: text(fields, "name") })}>
-          <TextField name="name" label="Group name" />
+          <TextField name="name" label="Group name" dictation />
         </ActionForm>
       </section>
       <ActionForm title="Student warnings" button="Save preferences" act={(fields) => submit({ action: "warnings", code, visual: fields.has("visual"), audio: fields.has("audio") })}>
@@ -185,70 +251,103 @@ function ProfessorClass({ course, submit, pending }: { course: LabClassView; sub
         <label className="check"><input type="checkbox" name="audio" defaultChecked={course.warnings.audio} />Audio warnings</label>
       </ActionForm>
     </div>
-    <LabBuilder code={code} submit={submit} />
-    <section className="card enrollment-form">
-      <h3>Labs and student contributions</h3>
-      {course.labs.length === 0 && <p className="muted">Create a lab to start collecting readings.</p>}
-      {course.labs.map((lab) => <details key={lab.id} open>
-        <summary>{lab.name}</summary>
-        <ul className="lab-list">{lab.criteria.map((rule) => <li key={JSON.stringify([rule.checkpoint, rule.metric])}>
-          {rule.checkpoint} · {rule.metric}{rule.unit && ` (${rule.unit})`}{rule.min !== undefined && ` · Min ${rule.min}`}{rule.max !== undefined && ` · Max ${rule.max}`}
-        </li>)}</ul>
-        <Contributions course={course} lab={lab} />
-      </details>)}
-    </section>
   </div>;
 }
 
-function LabBuilder({ code, submit }: { code: string; submit: Submit }) {
-  const [criteria, setCriteria] = useState<Criterion[]>([]);
-  const [checkpoints, setCheckpoints] = useState("");
-  const [metric, setMetric] = useState("");
+function ProfessorLab({ course, lab }: { course: LabClassView; lab: Lab }) {
+  return <section className="card enrollment-form">
+    <h2>Lab fields</h2>
+    <ul className="lab-list">{lab.criteria.map((rule) => <li key={JSON.stringify([rule.checkpoint, rule.metric])}>
+      {rule.checkpoint} · {rule.metric}{rule.unit && ` (${rule.unit})`}{rule.min !== undefined && ` · Min ${rule.min}`}{rule.max !== undefined && ` · Max ${rule.max}`}
+    </li>)}</ul>
+    <h2>Student contributions</h2>
+    <Contributions course={course} lab={lab} />
+  </section>;
+}
+
+function LabBuilder({ code, lab, submit, classPath, done }: {
+  code: string; lab?: Lab; submit: Submit; classPath: string; done: () => void;
+}) {
+  const [criteria, setCriteria] = useState<Criterion[]>(lab?.criteria ?? []);
+  const [editingField, setEditingField] = useState<"new" | number | null>(null);
   const [localError, setLocalError] = useState("");
 
-  async function addField(fields: FormData) {
+  return <div className="lab-setup lab-list">
+    <ActionForm title="Lab details" button="Save draft" disabled={editingField !== null} act={async (fields) => {
+      if (!criteria.length) { setLocalError("Add at least one field before saving."); return false; }
+      const details = { code, name: text(fields, "name"), weight: Number(text(fields, "weight")), criteria };
+      const success = await submit(lab
+        ? { action: "updateLab", labId: lab.id, ...details }
+        : { action: "createLab", ...details });
+      if (success) done();
+      return success;
+    }}>
+      <TextField name="name" label="Lab name" defaultValue={lab?.name} dictation />
+      <TextField name="weight" label="Lab weight (%)" type="number" min={0} max={100} defaultValue={lab?.weight?.toString()} dictation
+        transcript={(spoken) => spoken.replace(/(?:\s*percent|%)[.!]?$/i, "").replace(/\.$/, "").replace(/\s*point\s*/gi, ".").trim()} />
+      <h3>Lab fields</h3>
+      <ul className="lab-list">{criteria.map((rule, index) => <li className="row" key={JSON.stringify([rule.checkpoint, rule.metric])}>
+        <span>{rule.checkpoint} · {rule.metric}{rule.unit && ` (${rule.unit})`}</span>
+        <Button size="sm" onClick={() => setEditingField(index)}>Edit field</Button>
+        <Button size="sm" onClick={() => setCriteria((previous) => previous.filter((_, item) => item !== index))}>Remove</Button>
+      </li>)}</ul>
+      <Button disabled={editingField !== null} onClick={() => setEditingField("new")}>Add field</Button>
+      {localError && <p className="err" role="alert">{localError}</p>}
+    </ActionForm>
+    {editingField !== null && <LabFieldForm key={editingField} initial={typeof editingField === "number" ? criteria[editingField] : undefined}
+      otherFields={criteria.filter((_, index) => index !== editingField)}
+      close={() => setEditingField(null)} save={(fields) => {
+        setCriteria((previous) => typeof editingField === "number"
+          ? [...previous.slice(0, editingField), ...fields, ...previous.slice(editingField + 1)]
+          : [...previous, ...fields]);
+        setLocalError("");
+        setEditingField(null);
+      }} />}
+    <Link className="page-back" href={classPath}>Cancel setup</Link>
+  </div>;
+}
+
+function LabFieldForm({ initial, otherFields, close, save }: {
+  initial?: Criterion; otherFields: Criterion[]; close: () => void; save: (fields: Criterion[]) => void;
+}) {
+  const [error, setError] = useState("");
+  const [type, setType] = useState<Criterion["type"]>(initial?.type ?? "number");
+  async function saveField(fields: FormData) {
     const unit = text(fields, "unit").trim();
     const min = text(fields, "min");
     const max = text(fields, "max");
-    const type: Criterion["type"] = text(fields, "type") === "number" ? "number" : "text";
-    const labels = checkpoints.split(/\s*(?:,|;|\band\b)\s*/i).map((label) => label.trim().replace(/[.!]$/, "")).filter(Boolean);
-    if (!labels.length || !metric.trim()) { setLocalError("Enter a checkpoint and a field name."); return false; }
-    if ((type === "text" && (min || max)) || (min && max && Number(min) > Number(max))) {
-      setLocalError("Set a valid numeric range for a number field."); return false;
+    const metric = text(fields, "metric").trim();
+    const checkpoints = text(fields, "checkpoints").split(/\s*[,;]\s*/).map((label) => label.trim()).filter(Boolean);
+    const labels = [...new Set(checkpoints)];
+    if (!labels.length || !metric) { setError("Enter a checkpoint and a field name."); return false; }
+    if (labels.some((label) => label.length > 90) || metric.length > 90 || unit.length > 30) {
+      setError("Use up to 90 characters for each checkpoint and field name, and 30 for the unit."); return false;
     }
-    setLocalError("");
-    setCriteria((previous) => [...previous, ...labels.map((checkpoint) => ({
-      checkpoint, metric: metric.trim(), type, unit, min: min ? Number(min) : undefined, max: max ? Number(max) : undefined,
-    }))]);
-    setCheckpoints("");
-    setMetric("");
+    if (min && max && Number(min) > Number(max)) {
+      setError("Minimum must be at most the maximum."); return false;
+    }
+    if (otherFields.length + labels.length > 60) { setError("A lab can have up to 60 fields."); return false; }
+    if (labels.some((checkpoint) => otherFields.some((rule) => rule.checkpoint === checkpoint && rule.metric === metric))) {
+      setError("A checkpoint cannot have two fields with the same name."); return false;
+    }
+    save(labels.map((checkpoint) => ({
+      checkpoint, metric, type, unit, min: min ? Number(min) : undefined, max: max ? Number(max) : undefined,
+    })));
     return true;
   }
-
-  return <div className="lab-grid">
-    <ActionForm title="Define a lab field" button="Add field" act={addField}>
-      <label className="field">Checkpoints<input type="text" required value={checkpoints} onChange={(event) => setCheckpoints(event.target.value)} placeholder="10 minutes, 20 minutes, 30 minutes" /></label>
-      <DictationButton label="Dictate checkpoints" onTranscript={setCheckpoints} />
-      <label className="field">Field name<input type="text" required value={metric} onChange={(event) => setMetric(event.target.value)} placeholder="Density" /></label>
-      <DictationButton label="Dictate field name" onTranscript={setMetric} />
-      <label className="field">Data type<select name="type"><option value="number">Number</option><option value="text">Text</option></select></label>
-      <TextField name="unit" label="Unit" required={false} />
-      <div className="row"><TextField name="min" label="Expected minimum" type="number" required={false} /><TextField name="max" label="Expected maximum" type="number" required={false} /></div>
-      {localError && <p className="err" role="alert">{localError}</p>}
-    </ActionForm>
-    <ActionForm title="Create lab" button="Publish lab" act={async (fields) => {
-      if (!criteria.length) { setLocalError("Add at least one field before publishing."); return false; }
-      const success = await submit({ action: "createLab", code, name: text(fields, "name"), criteria });
-      if (success) setCriteria([]);
-      return success;
-    }}>
-      <TextField name="name" label="Lab name" />
-      <ul className="lab-list">{criteria.map((rule, index) => <li className="row" key={index}>
-        <span>{rule.checkpoint} · {rule.metric}{rule.unit && ` (${rule.unit})`}</span>
-        <Button size="sm" onClick={() => setCriteria((previous) => previous.filter((_, item) => item !== index))}>Remove</Button>
-      </li>)}</ul>
-    </ActionForm>
-  </div>;
+  return <ActionForm title={initial ? "Edit lab field" : "Add lab field"} button="Save field" act={saveField}>
+      <TextField name="checkpoints" label="Checkpoints (comma-separated)" defaultValue={initial?.checkpoint} maxLength={5460} dictation
+        transcript={(spoken) => spoken.replace(/[.!?]$/, "").replace(/\s+and\s+/gi, ", ")} />
+      <TextField name="metric" label="Field name" defaultValue={initial?.metric} dictation />
+      <label className="field">Data type<select value={type} onChange={(event) => setType(event.target.value === "text" ? "text" : "number")}><option value="number">Number</option><option value="text">Text</option></select></label>
+      <TextField name="unit" label="Unit" defaultValue={initial?.unit} maxLength={30} required={false} dictation />
+      {type === "number" && <div className="row">
+        <TextField name="min" label="Expected minimum" type="number" defaultValue={initial?.min?.toString()} required={false} dictation />
+        <TextField name="max" label="Expected maximum" type="number" defaultValue={initial?.max?.toString()} required={false} dictation />
+      </div>}
+      {error && <p className="err" role="alert">{error}</p>}
+      <Button onClick={close}>Cancel field</Button>
+  </ActionForm>;
 }
 
 function GroupCode({ code }: { code: string[] | string }) {
@@ -275,8 +374,8 @@ function GroupRoster({ group, pending, remove }: { group: ManagedCourseGroup; pe
       <ul className="group-members" aria-label={`Members of ${group.name}`} tabIndex={scrollable ? 0 : undefined}>
         {group.members.map((member) => <li key={member.email}>
           <span title={member.email}>{member.name}</span>
-          <Button size="sm" disabled={pending} aria-label={`Remove ${member.name} from ${group.name}`} onClick={() => void remove(member.email)}>
-            Remove
+          <Button size="sm" className="group-remove" disabled={pending} aria-label={`Remove ${member.name} from ${group.name}`} onClick={() => void remove(member.email)}>
+            <Icon name="trash" />
           </Button>
         </li>)}
       </ul>
@@ -301,14 +400,16 @@ function JoinGroup({ course, submit }: { course: LabClassView; submit: Submit })
   </>;
 }
 
-function StudentClass({ course, submit }: { course: LabClassView; submit: Submit }) {
+function StudentClass({ course, classPath, submit }: { course: LabClassView; classPath: string; submit: Submit }) {
   return <div className="lab-list">
-    <h2>{course.name}</h2>
     {!course.groupId ? <JoinGroup course={course} submit={submit} /> : <>
       <p>{course.groups.find((group) => group.id === course.groupId)?.name}</p>
       <WarningList course={course} visual={course.warnings.visual} audio={course.warnings.audio} />
       {course.labs.length === 0 && <p className="muted">Your instructor has not published a lab yet.</p>}
-      {course.labs.map((lab) => <StudentLab key={lab.id} course={course} lab={lab} submit={submit} />)}
+      <ul className="lab-list">{course.labs.map((lab) => <li key={lab.id} className="row">
+        <Link href={`${classPath}/labs/${lab.id}`}>{lab.name}</Link>
+        {lab.weight !== undefined && <span className="muted">{lab.weight}%</span>}
+      </li>)}</ul>
     </>}
   </div>;
 }
@@ -317,32 +418,63 @@ function StudentLab({ course, lab, submit }: { course: LabClassView; lab: Lab; s
   const checkpoints = [...new Set(lab.criteria.map((rule) => rule.checkpoint))];
   const [checkpoint, setCheckpoint] = useState(checkpoints[0]);
   const rules = lab.criteria.filter((rule) => rule.checkpoint === checkpoint);
-  return <details className="card enrollment-form" open>
-    <summary>{lab.name}</summary>
+  return <section className="card enrollment-form">
     <label className="field">Checkpoint<select value={checkpoint} onChange={(event) => setCheckpoint(event.target.value)}>
       {checkpoints.map((label) => <option key={label}>{label}</option>)}
     </select></label>
-    <ActionForm key={checkpoint} title="Record reading" button="Save reading" act={(fields) => submit({
+    <ActionForm key={checkpoint} title="Record reading" button="Save reading" voiceSubmit act={(fields) => submit({
       action: "contribute", code: course.code, labId: lab.id, checkpoint,
       values: Object.fromEntries(rules.map((rule, index) => {
         const value = text(fields, String(index));
         return [rule.metric, rule.type === "number" && value.trim() ? Number(value) : value.trim()];
       })),
     })}>
-      {rules.map((rule, index) => <TextField key={rule.metric} name={String(index)} label={rule.unit ? `${rule.metric} (${rule.unit})` : rule.metric} type={rule.type === "number" ? "number" : "text"} />)}
+      {rules.map((rule, index) => <TextField key={rule.metric} name={String(index)} label={rule.unit ? `${rule.metric} (${rule.unit})` : rule.metric} type={rule.type === "number" ? "number" : "text"} maxLength={500} dictation />)}
     </ActionForm>
     <Contributions course={course} lab={lab} />
-  </details>;
+  </section>;
 }
 
 function Contributions({ course, lab }: { course: LabClassView; lab: Lab }) {
   const entries = course.contributions.filter((entry) => entry.labId === lab.id);
   if (!entries.length) return <p className="muted">No contributions yet.</p>;
-  return <ul className="lab-list">{[...entries].reverse().map((entry) => <li key={entry.id}>
+  return <><LabGraph lab={lab} entries={entries} /><ul className="lab-list">{[...entries].reverse().map((entry) => <li key={entry.id}>
     <strong>{entry.checkpoint}</strong> · {course.groups.find((group) => group.id === entry.groupId)?.name} · {entry.student}
     <div>{Object.entries(entry.values).map(([name, value]) => `${name}: ${value}`).join(" · ")}</div>
     <time className="note" dateTime={entry.savedAt}>{new Date(entry.savedAt).toLocaleString()}</time>
-  </li>)}</ul>;
+  </li>)}</ul></>;
+}
+
+function LabGraph({ lab, entries }: { lab: Lab; entries: LabClassView["contributions"] }) {
+  const [selected, setSelected] = useState("");
+  const fields = new Map(lab.criteria.filter((rule) => rule.type === "number").map((rule) => [JSON.stringify([rule.metric, rule.unit]), rule]));
+  const key = fields.has(selected) ? selected : fields.keys().next().value;
+  if (!key) return null;
+  const { metric, unit } = fields.get(key)!;
+  const label = unit ? `${metric} (${unit})` : metric;
+  const categories = lab.criteria.filter((rule) => rule.type === "number" && rule.metric === metric && rule.unit === unit)
+    .map(({ checkpoint }) => ({ key: checkpoint, label: checkpoint }));
+  const readings = new Map<string, { mean: number; count: number }>();
+  for (const entry of entries) {
+    const value = entry.values[metric];
+    if (typeof value !== "number") continue;
+    const current = readings.get(entry.checkpoint) ?? { mean: 0, count: 0 };
+    const count = current.count + 1;
+    readings.set(entry.checkpoint, { mean: current.mean * (current.count / count) + value / count, count });
+  }
+  const cells = categories.map((category) => {
+    const reading = readings.get(category.key);
+    return reading ? { v: reading.mean, n: reading.count, flag: false } : null;
+  });
+  return <details className="lab-list">
+    <summary>Graph readings</summary>
+    <label className="field">Measurement<select value={key} onChange={(event) => setSelected(event.target.value)}>
+      {[...fields].map(([id, rule]) => <option key={id} value={id}>{rule.metric}{rule.unit && ` (${rule.unit})`}</option>)}
+    </select></label>
+    {cells.some(Boolean) ? <PivotChart kind="bar" labels={false} label={`Average ${label} by checkpoint`}
+      pivot={{ categories, agg: "mean", yLabel: label, series: [{ key, name: label, color: "var(--s1)", cells }] }} />
+      : <p className="muted">No numeric readings for this measurement yet.</p>}
+  </details>;
 }
 
 function WarningList({ course, visual, audio }: { course: LabClassView; visual: boolean; audio: boolean }) {

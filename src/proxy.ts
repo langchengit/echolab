@@ -42,7 +42,8 @@ export async function proxy(request: NextRequest) {
   if (error || !data?.claims.sub) return isHome || isAuthPage ? response : redirectTo("/login");
   const professor = getWorkspaceMode(data.claims.session_id) === "professor";
   const home = professor ? "/professor" : "/classes";
-  if (isHome || isAuthPage || professor !== (pathname === "/professor")) return redirectTo(home);
+  const professorPage = pathname === "/professor" || pathname.startsWith("/professor/");
+  if (isHome || isAuthPage || professor !== professorPage) return redirectTo(home);
 
   response.headers.set("Cache-Control", "private, no-store");
   return response;

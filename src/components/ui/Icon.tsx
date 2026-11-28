@@ -1,4 +1,5 @@
 const paths = {
+  trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7" strokeWidth={1.8} />,
   check: <path d="M5 12l5 5 9-10" strokeWidth={2} />,
   alert: (
     <g strokeWidth={2}>

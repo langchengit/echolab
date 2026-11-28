@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { submitAuth } from "@/lib/supabase/submitAuth";
 import { Button } from "@/components/ui/Button";
-import { DictationButton } from "@/components/ui/DictationButton";
 import styles from "./AuthScreen.module.css";
 
 export function ConfirmationNotice() {
@@ -26,9 +25,6 @@ export function AuthForm({ mode, configured }: { mode: "login" | "signup"; confi
   const [checkEmail, setCheckEmail] = useState(false);
   const [pending, setPending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [dictation, setDictation] = useState(false);
-  const emailInput = useRef<HTMLInputElement>(null);
-  const institutionInput = useRef<HTMLInputElement>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -94,7 +90,6 @@ export function AuthForm({ mode, configured }: { mode: "login" | "signup"; confi
           <label htmlFor="email">School email</label>
           <input
             id="email"
-            ref={emailInput}
             name="email"
             type="email"
             autoComplete="username"
@@ -104,10 +99,6 @@ export function AuthForm({ mode, configured }: { mode: "login" | "signup"; confi
             maxLength={254}
             required
           />
-          {dictation && <DictationButton label="Dictate school email" onTranscript={(spoken) => {
-            if (!emailInput.current) return;
-            emailInput.current.value = spoken.replace(/\bat sign\b|\bat\b/gi, "@").replace(/\bdot\b/gi, ".").replace(/\s+/g, "").replace(/\.$/, "");
-          }} />}
         </div>
         <div className={styles.field}>
           <label htmlFor="password">Password</label>
@@ -128,12 +119,8 @@ export function AuthForm({ mode, configured }: { mode: "login" | "signup"; confi
         </div>
         <div className={styles.field}>
           <label htmlFor="institution">Institution name</label>
-          <input id="institution" name="institution" ref={institutionInput} type="text" autoComplete="organization" maxLength={120} required />
-          {dictation && <DictationButton label="Dictate institution" onTranscript={(spoken) => {
-            if (institutionInput.current) institutionInput.current.value = spoken.replace(/\.$/, "");
-          }} />}
+          <input id="institution" name="institution" type="text" autoComplete="organization" maxLength={120} required />
         </div>
-        <Button size="sm" aria-pressed={dictation} onClick={() => setDictation(!dictation)}>{dictation ? "Hide dictation controls" : "Use dictation"}</Button>
         {error && <p className={styles.error} role="alert">{error}</p>}
         <Button className={styles.submit} variant="primary" type="submit" disabled={pending || !configured}>
           {pending ? (isSignup ? "Creating account…" : "Signing in…") : (isSignup ? "Create account" : "Sign in")}

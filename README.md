@@ -42,9 +42,9 @@ Confirmed entries appear under **VoiceOS readings** for the matching account, co
 
 Choose **Professor** on the sign-in page to open the professor dashboard. Sign out and sign back in to change workspaces. Create a class with an element password, then add managers by account email. EchoLab generates a three-element code for each new group and displays it as periodic-table tiles in the dashboard.
 
-Publish labs with required fields grouped by named checkpoints. Numeric fields can specify units and expected minimums and maximums. Students select **Join a class**, then select their group code elements in order and record a lab checkpoint. Professors can see contributions and range warnings and choose whether students receive visual warnings, audio warnings, or both. Use **Enable audio warnings** once in the browser to hear new alerts while the class is open.
+Open a class, then select **Set up lab** to enter its name, percentage weight, and checkpoint fields on a dedicated page. Numeric fields can specify units and expected minimums and maximums. Save the lab as a draft, then select **Publish lab** from the class page when students can start submitting. Students join the class and group, then open a published lab to record readings. With browser dictation, they can fill the fields, review the values, and use **Voice submit** to say “submit reading.” **Graph readings** shows average numeric readings by checkpoint. Professors can see range warnings and choose whether students receive visual warnings, audio warnings, or both.
 
-The professor workspace uses `.benchlog/workspace.sqlite` on the EchoLab host. For VoiceOS on that same host, set `ECHOLAB_VOICE_EMAIL` to your account email and reload the custom app. Example requests are “Ask EchoLab to publish a lab for CHEM-204” and “Ask EchoLab for range warnings in CHEM-204.” VoiceOS uses its Agent Mode trigger to start listening.
+The professor workspace uses `.benchlog/workspace.sqlite` on the EchoLab host. For VoiceOS on that same host, set `ECHOLAB_VOICE_EMAIL` to your account email and reload the custom app. In Agent Mode, professors can ask EchoLab to draft a lab and then publish the saved draft by name. Students can say “Ask EchoLab to submit a reading for Density Lab in CHEM-204” and confirm the readback to save it.
 
 ## Checks
 

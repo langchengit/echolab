@@ -41,7 +41,7 @@ const schema = {
   criteria: z.array(criterionSchema).min(1).max(60).optional(),
 };
 type Values = z.infer<z.ZodObject<typeof schema>>;
-type Kind = "absorbance" | "observations" | "lab" | "definition";
+type Kind = "absorbance" | "observations" | "lab" | "definition" | "publish";
 type Draft = {
   id: string;
   kind: Kind;
@@ -73,31 +73,41 @@ function update(current: Draft, changes: Values) {
   current.expires = Date.now() + 15 * 60_000;
 }
 
+function resolveLab(labs: ReturnType<typeof listLabClasses>[number]["labs"], { labId, labName }: Values) {
+  if (labId) return labs.find((lab) => lab.id === labId);
+  const matches = labs.filter((lab) => lab.name.toLowerCase() === labName?.toLowerCase());
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 function review(current: Draft) {
   const { sample, timepoint, absorbance, observations, course, labId, checkpoint, measurements, labName, criteria } = current.values;
   const missing: string[] = [];
   const invalid: string[] = [];
-  if (current.kind === "lab" || current.kind === "definition") {
-    const manager = current.kind === "definition";
+  if (current.kind === "lab" || current.kind === "definition" || current.kind === "publish") {
+    const manager = current.kind !== "lab";
     const classes = listLabClasses(scope.email, manager);
     const selected = classes.find((item) => item.code === course);
     if (!course) missing.push("course");
     else if (!selected) invalid.push("This account cannot access that class in this mode.");
-    if (manager) {
+    if (current.kind === "definition") {
       if (!labName) missing.push("lab name");
       if (!criteria?.length) missing.push("required fields and checkpoints");
       const rules = criteria?.map((rule) => `${rule.checkpoint}, ${rule.metric}, ${rule.type}${rule.unit ? ` in ${rule.unit}` : ""}${rule.min !== undefined ? `, minimum ${rule.min}` : ""}${rule.max !== undefined ? `, maximum ${rule.max}` : ""}`);
-      return { missing, invalid, summary: `Course ${course}. Publish lab ${labName}. ${rules?.join(". ") ?? ""}` };
+      return { missing, invalid, summary: `Course ${course}. Draft lab ${labName}. ${rules?.join(". ") ?? ""}` };
     }
-    const lab = selected?.labs.find((item) => item.id === labId);
+    const lab = resolveLab(selected?.labs ?? [], current.values);
+    if (!labId && !labName) missing.push("lab name");
+    else if (selected && !lab) invalid.push("Choose a lab by its unique name or ID.");
+    if (current.kind === "publish") {
+      if (lab && lab.published !== false) invalid.push("This lab is already published.");
+      return { missing, invalid, summary: `Publish ${lab?.name} for ${course}. Students can submit readings after publishing.`, lab };
+    }
     if (selected && !selected.groupId) invalid.push("Join a group for this class first.");
-    if (!labId) missing.push("lab");
-    else if (selected && !lab) invalid.push("Choose a published lab.");
     if (!checkpoint) missing.push("checkpoint");
     else if (lab) invalid.push(...checkContribution(lab, checkpoint, measurements ?? {}));
     const group = selected?.groups.find((item) => item.id === selected.groupId);
     return {
-      missing, invalid,
+      missing, invalid, lab,
       summary: `Course ${course}, ${group?.name}, lab ${lab?.name}, checkpoint ${checkpoint}. ${Object.entries(measurements ?? {}).map(([key, value]) => {
         const unit = lab?.criteria.find((rule) => rule.checkpoint === checkpoint && rule.metric === key)?.unit;
         return `${key}: ${value}${unit ? ` ${unit}` : ""}`;
@@ -131,7 +141,8 @@ function prompt(current: Draft) {
   if (missing.length || invalid.length) {
     return reply(`Draft ${current.id}. Nothing saved. ${missing.length ? `Ask the user for: ${missing.join(", ")}. ` : ""}${invalid.join(" ")} Use benchlog_revise with the supplied details.`);
   }
-  return reply(`Read this back verbatim: "${summary} Do you want to ${current.kind === "definition" ? "publish this lab" : "save this reading"}?" Wait for the user's answer. Only after an explicit spoken yes call benchlog_confirm with token ${current.token} and confirmed=true. After no, call benchlog_reject with draft ID ${current.id}, then ask what to correct. A revision always requires a new readback and yes. Never speak the token.`);
+  const action = current.kind === "publish" ? "publish this lab" : current.kind === "definition" ? "save this lab draft" : "save this reading";
+  return reply(`Read this back verbatim: "${summary} Do you want to ${action}?" Wait for the user's answer. Only after an explicit spoken yes call benchlog_confirm with token ${current.token} and confirmed=true. After no, call benchlog_reject with draft ID ${current.id}, then ask what to correct. A revision always requires a new readback and yes. Never speak the token.`);
 }
 
 server.registerTool("echolab_classes", {
@@ -156,8 +167,8 @@ server.registerTool("echolab_range_warnings", {
 });
 
 server.registerTool("benchlog_prepare", {
-  description: "Start an unsaved EchoLab draft. Use lab for professor-defined measurements and definition for publishing a lab. Legacy sample readings use absorbance or observations. Always ask for missing fields, read back the draft, and request an explicit spoken yes.",
-  inputSchema: { kind: z.enum(["absorbance", "observations", "lab", "definition"]), ...schema },
+  description: "Prepare a reading (lab), a lab draft (definition), or publication of a saved draft (publish). Use labName or labId to identify a lab. Legacy sample readings use absorbance or observations. Ask for missing fields, read back the draft, and request an explicit spoken yes.",
+  inputSchema: { kind: z.enum(["absorbance", "observations", "lab", "definition", "publish"]), ...schema },
 }, ({ kind, ...values }) => {
   if (draft && !draft.saved && Date.now() <= draft.expires) return reply(`An unsaved draft exists. Continue it or cancel before starting over. ${prompt(draft).content[0].text}`);
   draft = { id: randomUUID(), kind, values: {}, token: "", expires: 0 };
@@ -204,13 +215,15 @@ server.registerTool("benchlog_confirm", {
   if (!current || current.token !== token || Date.now() > current.expires) return reply("Review the current draft and obtain a fresh confirmation.", true);
   if (current.saved) return reply("This reading is already saved.");
   if (current.saving) return reply("This reading is already being saved.", true);
-  const { missing, invalid, summary } = review(current);
+  const { missing, invalid, summary, lab } = review(current);
   if (missing.length || invalid.length) return prompt(current);
-  if (current.kind === "lab" || current.kind === "definition") {
-    const { course, labId, checkpoint, measurements, labName, criteria } = current.values;
+  if (current.kind === "lab" || current.kind === "definition" || current.kind === "publish") {
+    const { course, checkpoint, measurements, labName, criteria } = current.values;
     const command = labCommand.safeParse(current.kind === "lab"
-      ? { action: "contribute", code: course, labId, checkpoint, values: measurements, requestId: current.id }
-      : { action: "createLab", code: course, name: labName, criteria });
+      ? { action: "contribute", code: course, labId: lab?.id, checkpoint, values: measurements, requestId: current.id }
+      : current.kind === "publish"
+        ? { action: "publishLab", code: course, labId: lab?.id }
+        : { action: "createLab", code: course, name: labName, criteria });
     if (!command.success) return reply(command.error.issues[0]?.message ?? "Check the draft.", true);
     try {
       const updated = executeLabCommand({ email: scope.email, name: scope.email }, command.data);

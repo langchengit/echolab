@@ -93,7 +93,7 @@ function view(course: Course, email: string, managerView: boolean): LabClassView
     groupId: student?.groupId,
     needsNewGroup: Boolean(student?.removedFromGroupId && !student.groupId),
     hasLegacyGroupCodes: course.groups.some((group) => typeof group.accessCode === "string"),
-    labs: course.labs,
+    labs: managerView ? course.labs : course.labs.filter((lab) => lab.published !== false),
     contributions: managerView ? course.contributions : student?.groupId
       ? course.contributions.filter((entry) => entry.groupId === student.groupId).map((entry) => ({
           ...entry, warnings: course.warnings.visual || course.warnings.audio ? entry.warnings : [],
@@ -153,6 +153,7 @@ export function executeLabCommand(actor: LabActor, command: LabCommand) {
         if (!group) throw new WorkspaceError("Join a group before logging a reading.", 403);
         const lab = course.labs.find((lab) => lab.id === command.labId);
         if (!lab) throw new WorkspaceError("Lab not found.", 404);
+        if (lab.published === false) throw new WorkspaceError("Your professor must publish this lab before you can submit readings.", 403);
         const errors = checkContribution(lab, command.checkpoint, command.values);
         if (errors.length) throw new WorkspaceError(errors.join(" "));
         const id = command.requestId ?? randomUUID();
@@ -194,10 +195,25 @@ export function executeLabCommand(actor: LabActor, command: LabCommand) {
             member.removedFromGroupId = command.groupId;
             break;
           }
-          case "createLab": {
+          case "createLab":
+          case "updateLab": {
             const pairs = command.criteria.map((rule) => JSON.stringify([rule.checkpoint, rule.metric]));
             if (new Set(pairs).size !== pairs.length) throw new WorkspaceError("A checkpoint cannot have two fields with the same name.");
-            course.labs.push({ id: randomUUID(), name: command.name, criteria: command.criteria });
+            const details = { name: command.name, criteria: command.criteria, ...(command.weight === undefined ? {} : { weight: command.weight }) };
+            if (command.action === "createLab") {
+              course.labs.push({ id: randomUUID(), ...details, published: false });
+            } else {
+              const lab = course.labs.find((item) => item.id === command.labId);
+              if (!lab) throw new WorkspaceError("Lab not found.", 404);
+              if (lab.published !== false) throw new WorkspaceError("This lab has already been published.", 409);
+              Object.assign(lab, details);
+            }
+            break;
+          }
+          case "publishLab": {
+            const lab = course.labs.find((item) => item.id === command.labId);
+            if (!lab) throw new WorkspaceError("Lab not found.", 404);
+            lab.published = true;
             break;
           }
           case "warnings":

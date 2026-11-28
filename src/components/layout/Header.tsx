@@ -14,7 +14,8 @@ export function Header() {
   const pathname = usePathname();
   const joined = enrollments.find((enrollment) => enrollment.code === activeCode)?.group;
   const professor = user.workspace === "professor";
-  const inClass = !professor && pathname !== "/classes" && activeCode && (joined || user.role === "teacher");
+  const classesHref = professor ? "/professor" : "/classes";
+  const inClass = !professor && pathname !== "/classes" && !pathname.startsWith("/classes/") && activeCode && (joined || user.role === "teacher");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -45,9 +46,7 @@ export function Header() {
         {siteConfig.name}
       </div>
       <nav aria-label="Views">
-        {professor
-          ? <Link href="/professor" aria-current="page">Dashboard</Link>
-          : <Link href="/classes" aria-current={pathname === "/classes" ? "page" : undefined}>Classes</Link>}
+        <Link href={classesHref} aria-current={pathname === classesHref ? "page" : undefined}>Classes</Link>
         {inClass && navFor(user.role).map((item) => (
           <Link key={item.href} href={item.href} aria-current={pathname === item.href ? "page" : undefined}>
             {item.label}

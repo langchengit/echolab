@@ -80,6 +80,9 @@ label.check input { width: 18px; height: 18px }
 .lab-warning { padding: 10px; color: var(--warn-ink); background: var(--warn-bg); border: 1px solid var(--warn-line) }
 .lab-sheet { margin-top: 16px }
 .lab-sheet input[type=number] { height: 44px; padding: 0 12px; border: 1px solid var(--line) }
+.lab-setup { width: min(100%, 720px); margin-inline: auto; gap: 16px }
+.lab-link, .page-back { align-self: flex-start }
+.page-back, .lab-list li a, .lab-list .row a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px }
 main { max-width: 1240px; margin: 0 auto; padding: 24px max(4vw, 16px) 64px; display: flex; flex-direction: column; gap: 16px }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
 .grow { flex: 1 1 220px }
@@ -161,7 +164,8 @@ details.cols summary::-webkit-details-marker { display: none }
 .group-roster-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px }
 .group-roster-header h4 { font-weight: 600; overflow-wrap: anywhere }
 .group-members { max-block-size: 12.5rem; overflow-y: auto }
-.group-roster .group-members li { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 2.5rem; padding: 0 4px 0 0 }
+.group-roster .group-members li { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 2.5rem; padding: 0 4px 0 0 }
+.btn.group-remove { flex: 0 0 32px; width: 32px; height: 32px; padding: 0; color: light-dark(#b42318, #ff8b82); border-color: currentColor }
 .group-members li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .el[aria-pressed=true] { background: var(--accent); color: #082F38; border-color: var(--focus) }
 .el[aria-disabled=true] { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none }

@@ -10,7 +10,8 @@ const leftPad = (w: number) => (w < 520 ? 40 : 52);
 const halo = { paintOrder: "stroke", stroke: "var(--card)", strokeWidth: 3, strokeLinejoin: "round" } as const;
 
 function niceStep(raw: number) {
-  return [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100].find((st) => raw / st <= 6) ?? 100;
+  const scale = Math.max(1, 10 ** Math.floor(Math.log10(raw / 100)));
+  return ([0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100].find((step) => raw / scale / step <= 6) ?? 100) * scale;
 }
 
 interface Props {
@@ -41,14 +42,17 @@ export function PivotChart({ pivot, kind, labels, label }: Props) {
   const { w: W, h: H } = size;
   const L = leftPad(W);
   const values = series.flatMap((s) => s.cells.flatMap((c) => (c ? [c.v] : [])));
-  const raw = Math.max(agg === "count" ? 2 : 0.5, Math.max(0, ...values) * 1.12);
+  const min = values.reduce((lowest, value) => Math.min(lowest, value), 0);
+  const max = values.reduce((highest, value) => Math.max(highest, value), 0);
+  const raw = Math.max(agg === "count" ? 2 : 0.5, Math.max(-min, max) * 1.12);
   const step = niceStep(raw);
-  const ymax = Math.ceil(raw / step) * step;
+  const ymin = Math.floor(min / step) * step;
+  const ymax = max === 0 && min < 0 ? 0 : Math.ceil(Math.max(agg === "count" ? 2 : 0.5, max * 1.12) / step) * step;
   const decimals = step >= 1 ? 0 : [0.1, 0.2, 0.5].includes(step) ? 1 : 2;
   const band = (W - L - R) / n;
   const cx = (i: number) => L + band * (i + 0.5);
-  const y = (v: number) => T + (H - T - B) * (1 - v / ymax);
-  const ticks = Array.from({ length: Math.round(ymax / step) + 1 }, (_, i) => +(i * step).toFixed(4));
+  const y = (v: number) => T + (H - T - B) * ((ymax - v) / (ymax - ymin));
+  const ticks = Array.from({ length: Math.round((ymax - ymin) / step) + 1 }, (_, i) => +(ymin + i * step).toFixed(4));
   const hov = hover >= cats.length ? -1 : hover;
 
   // grouped bars
@@ -75,7 +79,7 @@ export function PivotChart({ pivot, kind, labels, label }: Props) {
             prev = ly;
             return { ...p, ly };
           });
-          const overflow = placed.length ? placed.at(-1)!.ly - (y(0) - 6) : 0; // keep above the axis
+          const overflow = placed.length ? placed.at(-1)!.ly - (H - B - 6) : 0;
           return overflow > 0 ? placed.map((p) => ({ ...p, ly: p.ly - overflow })) : placed;
         })
       : [];
@@ -149,9 +153,9 @@ export function PivotChart({ pivot, kind, labels, label }: Props) {
                       <g key={`${s.key}-${i}`}>
                         <rect
                           x={barX(i, j) + 1.5}
-                          y={y(c.v)}
+                          y={Math.min(y(c.v), y(0))}
                           width={Math.max(barW - 3, 1)}
-                          height={Math.max(y(0) - y(c.v), 1)}
+                          height={Math.max(Math.abs(y(0) - y(c.v)), 1)}
                           fill={s.color}
                           opacity={hov < 0 || hov === i ? 1 : 0.55}
                           stroke={c.flag ? "var(--warn-ink)" : "none"}
