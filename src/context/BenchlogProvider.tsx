@@ -2,7 +2,7 @@
 
 // App-wide client state: signed-in user, readings, selected group, toast + undo.
 // Swap the in-memory pieces for real API calls when a backend exists.
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { AddResult, Enrollment, Entry, EntryStatus, GroupSelection, ParsedReading, ToastState, User } from "@/types";
 import { SAMPLES, TIMEPOINTS, WAVELENGTH_NM } from "@/lib/config";
 import { isFlagged, isLive, nextTimepoint } from "@/lib/readings";
@@ -10,9 +10,8 @@ import { nowTime } from "@/lib/utils";
 import { assignedGroup, buildSampleEntries, checkPassword, DEMO_COURSES, GROUP_PASSWORDS } from "@/services/sampleData";
 
 interface BenchlogContextValue {
-  user: User | null;
-  signIn: (user: User) => void;
-  signOut: () => void;
+  user: User;
+  enrollmentReady: boolean;
   enrollments: Enrollment[];
   activeCode: string | null;
   openCourse: (code: string) => void;
@@ -30,17 +29,46 @@ interface BenchlogContextValue {
 }
 
 const BenchlogContext = createContext<BenchlogContextValue | null>(null);
+const EMPTY_ENTRIES: Entry[] = [];
 const storageKey = (user: User) => `benchlog.enrollments:${user.institution}:${user.email}`;
+const enrollmentEvent = "benchlog:enrollments";
 
-export function BenchlogProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+function subscribeToEnrollments(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(enrollmentEvent, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(enrollmentEvent, callback);
+  };
+}
+
+export function BenchlogProvider({ children, user }: { children: ReactNode; user: User }) {
+  const key = storageKey(user);
+  const saved = useSyncExternalStore(subscribeToEnrollments, () => {
+    try {
+      return localStorage.getItem(key) ?? "[]";
+    } catch {
+      return "[]";
+    }
+  }, () => null);
+  const [unsaved, setUnsaved] = useState<Enrollment[] | null>(null);
+  const enrollments = useMemo(() => {
+    try {
+      const stored: Enrollment[] = unsaved ?? JSON.parse(saved ?? "[]");
+      return stored.map(({ code, group }) => ({
+        code,
+        group: group === (assignedGroup(code, user.email) ?? user.defaultGroup) ? group : undefined,
+      }));
+    } catch {
+      return [];
+    }
+  }, [saved, unsaved, user.email, user.defaultGroup]);
   const [activeCode, setActiveCode] = useState<string | null>(null);
   const [courseEntries, setCourseEntries] = useState<Record<string, Entry[]>>(() => ({
     "CHEM-11B": buildSampleEntries(),
     "CHEM-12A": [],
   }));
-  const entries = activeCode ? courseEntries[activeCode] ?? [] : [];
+  const entries = (activeCode ? courseEntries[activeCode] : undefined) ?? EMPTY_ENTRIES;
   const setEntries = useCallback((update: (entries: Entry[]) => Entry[]) => {
     if (activeCode) setCourseEntries((previous) => ({ ...previous, [activeCode]: update(previous[activeCode] ?? []) }));
   }, [activeCode]);
@@ -58,35 +86,15 @@ export function BenchlogProvider({ children }: { children: ReactNode }) {
   const showToast = useCallback((msg: string, canUndo = false) => setToast({ msg, canUndo }), []);
   const hideToast = useCallback(() => setToast(null), []);
 
-  const signIn = useCallback((u: User) => {
-    try {
-      const saved: Enrollment[] = JSON.parse(localStorage.getItem(storageKey(u)) ?? "[]");
-      setEnrollments(saved.map(({ code, group }) => ({
-        code,
-        group: group === assignedGroup(code, u.email) ? group : undefined,
-      })));
-    } catch {
-      setEnrollments([]);
-    }
-    setUser(u);
-  }, []);
-
-  const signOut = useCallback(() => {
-    setUser(null);
-    setActiveCode(null);
-    setEnrollments([]);
-    setToast(null);
-    undoStack.current = [];
-  }, []);
-
   function saveEnrollments(updated: Enrollment[]) {
-    if (!user) return;
     try {
-      localStorage.setItem(storageKey(user), JSON.stringify(updated));
+      localStorage.setItem(key, JSON.stringify(updated));
+      setUnsaved(null);
+      window.dispatchEvent(new Event(enrollmentEvent));
     } catch {
+      setUnsaved(updated);
       showToast("Class changes could not be saved in this browser.");
     }
-    setEnrollments(updated);
   }
 
   function openCourse(code: string) {
@@ -99,7 +107,6 @@ export function BenchlogProvider({ children }: { children: ReactNode }) {
   }
 
   function addCourse(code: string, password: string[]) {
-    if (!user) return "Sign in first.";
     const course = DEMO_COURSES.find((course) => course.code === code.trim().toUpperCase());
     if (!course) return "Check the course code your instructor gave you.";
     if (enrollments.some((enrollment) => enrollment.code === course.code)) return "You already added this class.";
@@ -108,8 +115,8 @@ export function BenchlogProvider({ children }: { children: ReactNode }) {
   }
 
   function joinGroup(password: string[]) {
-    if (!user || !activeCode) return "Open a class first.";
-    const assigned = assignedGroup(activeCode, user.email);
+    if (!activeCode) return "Open a class first.";
+    const assigned = assignedGroup(activeCode, user.email) ?? user.defaultGroup;
     if (!assigned) return "Your instructor has not assigned you a group yet.";
     if (!checkPassword(password, GROUP_PASSWORDS[assigned])) return "Check your assigned group's password and try again.";
     saveEnrollments(enrollments.map((enrollment) => enrollment.code === activeCode ? { ...enrollment, group: assigned } : enrollment));
@@ -118,7 +125,7 @@ export function BenchlogProvider({ children }: { children: ReactNode }) {
 
   const addReading = useCallback(
     (p: ParsedReading): AddResult => {
-      if (!user) return { error: "Sign in first." };
+      if (!activeCode) return { error: "Open a class first." };
       const g = group === "ALL" ? "A" : group;
       const tp = p.tp ?? nextTimepoint(entries, g);
       if (!TIMEPOINTS.includes(tp)) return { error: `There is no ${tp}-minute timepoint. Use ${TIMEPOINTS.join(", ")}.` };
@@ -143,7 +150,7 @@ export function BenchlogProvider({ children }: { children: ReactNode }) {
       );
       return { ok: true };
     },
-    [user, group, entries, setEntries, showToast],
+    [user, activeCode, group, entries, setEntries, showToast],
   );
 
   const setStatus = useCallback((id: number, st: EntryStatus) => {
@@ -159,7 +166,7 @@ export function BenchlogProvider({ children }: { children: ReactNode }) {
     showToast("Entry removed");
   }, [setEntries, showToast]);
 
-  const value = { user, signIn, signOut, enrollments, activeCode, openCourse, addCourse, joinGroup, entries, group, setGroup, addReading, setStatus, toast, showToast, hideToast, undoLast };
+  const value = { user, enrollmentReady: saved !== null, enrollments, activeCode, openCourse, addCourse, joinGroup, entries, group, setGroup, addReading, setStatus, toast, showToast, hideToast, undoLast };
 
   return <BenchlogContext.Provider value={value}>{children}</BenchlogContext.Provider>;
 }
@@ -172,7 +179,5 @@ export function useBenchlog() {
 
 /** For pages under the signed-in (app) layout, which guarantees a user. */
 export function useCurrentUser() {
-  const { user } = useBenchlog();
-  if (!user) throw new Error("No signed-in user");
-  return user;
+  return useBenchlog().user;
 }

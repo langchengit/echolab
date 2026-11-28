@@ -1,5 +1,5 @@
 // Demo data source. Replace with calls to your API / database.
-import type { Entry, Group, GroupId, User } from "@/types";
+import type { Entry, Group, GroupId } from "@/types";
 import { SAMPLES, TIMEPOINTS, WAVELENGTH_NM } from "@/lib/config";
 
 export const GROUPS: Group[] = [
@@ -8,12 +8,9 @@ export const GROUPS: Group[] = [
   { id: "C", name: "Group C", members: [["Sara Kim", "SK"], ["Leo Martin", "LM"]] },
 ];
 
-export const DEMO_INSTITUTION = "Demo School";
-export const DEMO_ACCOUNT_PASSWORD = "benchlog-demo";
-export const DEMO_USERS: User[] = [
-  { email: "minglang@school.edu", name: "Minglang Chen", ini: "MC", role: "student", institution: DEMO_INSTITUTION },
-  { email: "jamie@school.edu", name: "Jamie Lee", ini: "JL", role: "student", institution: DEMO_INSTITUTION },
-  { email: "r.alvarez@school.edu", name: "Ms. Alvarez", ini: "RA", role: "teacher", institution: DEMO_INSTITUTION },
+export const DEMO_STUDENTS = [
+  { email: "minglang@school.edu", name: "Minglang Chen" },
+  { email: "jamie@school.edu", name: "Jamie Lee" },
 ];
 
 interface DemoCourse {

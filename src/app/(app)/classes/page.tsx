@@ -33,7 +33,7 @@ export default function ClassesPage() {
   return (
     <>
       <div>
-        <p className="muted">{user.institution}</p>
+        {user.institution && <p className="muted">{user.institution}</p>}
         <h1>Your classes</h1>
         {enrollments.length === 0 && <p className="muted">Add a class using the code and password from your instructor.</p>}
       </div>

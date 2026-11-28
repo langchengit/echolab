@@ -1,25 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Entry, GroupId } from "@/types";
-import { useBenchlog, useCurrentUser } from "@/context/BenchlogProvider";
+import { useBenchlog } from "@/context/BenchlogProvider";
 import { EXPECTED_PER_GROUP } from "@/lib/config";
 import { groupMedian, groupOf, isLive, needsCheck } from "@/lib/readings";
-import { assignedGroup, DEMO_COURSES, DEMO_USERS, GROUPS, GROUP_PASSWORDS, saveGroupAssignment } from "@/services/sampleData";
+import { assignedGroup, DEMO_COURSES, DEMO_STUDENTS, GROUPS, GROUP_PASSWORDS, saveGroupAssignment } from "@/services/sampleData";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 
 /** Teacher overview: progress per group and the review queue. */
 export default function ClassPage() {
-  const user = useCurrentUser();
   const { activeCode, entries, setGroup, setStatus, showToast } = useBenchlog();
   const router = useRouter();
 
-  useEffect(() => {
-    if (user.role !== "teacher") router.replace("/readings");
-  }, [user.role, router]);
-  if (user.role !== "teacher") return null;
   const course = DEMO_COURSES.find((course) => course.code === activeCode);
   if (!course) return null;
 
@@ -66,7 +61,7 @@ export default function ClassPage() {
               return (
                 <tr key={g.id}>
                   <td style={{ fontWeight: 500 }}>{g.name}</td>
-                  <td>{Object.keys(course.students).filter((email) => assignedGroup(course.code, email) === g.id).map((email) => DEMO_USERS.find((account) => account.email === email)?.name).join(", ") || "—"}</td>
+                  <td>{DEMO_STUDENTS.filter((student) => assignedGroup(course.code, student.email) === g.id).map((student) => student.name).join(", ") || "—"}</td>
                   <td>
                     <span className="row" style={{ flexWrap: "nowrap", gap: 10 }}>
                       <span className="prog"><i style={{ width: `${(es.length / EXPECTED_PER_GROUP) * 100}%` }} /></span>
@@ -153,7 +148,7 @@ function GroupAssignments({ code, emails }: { code: string; emails: string[] }) 
       <div className="row">
         {emails.map((email) => (
           <label className="field" key={email}>
-            {DEMO_USERS.find((account) => account.email === email)?.name ?? email}
+            {DEMO_STUDENTS.find((account) => account.email === email)?.name ?? email}
             <select value={assignments[email]} onChange={(event) => changeGroup(email, event.target.value as GroupId)}>
               {GROUPS.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
             </select>

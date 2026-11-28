@@ -11,7 +11,7 @@ import { ReadingsTable, type RowAction } from "@/components/readings/ReadingsTab
 import { GroupPicker } from "@/components/ui/GroupPicker";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
-import { assignedGroup, DEMO_COURSES, DEMO_USERS } from "@/services/sampleData";
+import { assignedGroup, DEMO_COURSES, DEMO_STUDENTS } from "@/services/sampleData";
 
 export default function ReadingsPage() {
   const user = useCurrentUser();
@@ -27,7 +27,7 @@ export default function ReadingsPage() {
   const rows = visibleRows(entries, { group: g, query, flaggedOnly, sort });
   const toCheck = entries.filter((e) => e.g === g && needsCheck(entries, e)).length;
   const course = DEMO_COURSES.find((course) => course.code === activeCode);
-  const teammates = course ? DEMO_USERS.filter((account) =>
+  const teammates = course ? DEMO_STUDENTS.filter((account) =>
     account.email !== user.email && assignedGroup(course.code, account.email) === g
   ).map((account) => account.name) : [];
 

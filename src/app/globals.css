@@ -54,9 +54,7 @@ label.check input { width: 18px; height: 18px }
 .seg button { border: 0; background: none; padding: 0 14px; min-height: 36px; border-radius: 0; cursor: pointer; color: var(--muted) }
 .seg button[aria-pressed=true] { background: var(--card); color: var(--ink); font-weight: 500; box-shadow: 0 1px 2px rgb(0 0 0 / .08) }
 
-/* login */
-.login { min-height: 100dvh; display: grid; place-items: center; padding: 24px }
-.login form { width: min(440px, 100%); padding: clamp(20px, 5vw, 32px); display: flex; flex-direction: column; gap: 18px }
+/* class enrollment */
 .class-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 12px }
 .class-tile { display: grid; grid-template-columns: 1fr auto; min-height: 130px; gap: 12px; padding: 16px; text-align: left; cursor: pointer }
 .class-tile:hover { background: var(--soft) }

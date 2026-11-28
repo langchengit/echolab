@@ -1,12 +1,8 @@
 import type { Metadata } from "next";
-import { LoginForm } from "@/components/auth/LoginForm";
+import { AuthScreen } from "@/components/auth/AuthScreen";
 
 export const metadata: Metadata = { title: "Sign in" };
 
 export default function LoginPage() {
-  return (
-    <section className="login" aria-labelledby="login-title">
-      <LoginForm />
-    </section>
-  );
+  return <AuthScreen mode="login" />;
 }

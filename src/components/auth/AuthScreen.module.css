@@ -1,0 +1,204 @@
+.screen {
+  display: grid;
+  place-items: center;
+  max-width: none;
+  min-height: 100dvh;
+  padding: clamp(16px, 4vh, 48px) clamp(20px, 5vw, 76px);
+  background: #f5f7f7;
+}
+
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 47fr) minmax(0, 53fr);
+  width: min(100%, 1056px);
+  min-height: 650px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #dde6e8;
+  border-radius: 24px;
+  box-shadow: 0 16px 54px rgb(19 48 57 / 8%);
+}
+
+.visual {
+  background: #aad1df url("/benchlog-glassware.jpg") center 56% / cover no-repeat;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 48px clamp(36px, 5.6vw, 84px);
+}
+
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 32px;
+  color: #123039;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -.03em;
+}
+
+.mark {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 3px;
+  width: 33px;
+  height: 33px;
+  padding: 8px 0;
+  border-radius: 9px;
+  background: #103943;
+}
+
+.mark i {
+  width: 3px;
+  height: 8px;
+  border-radius: 2px;
+  background: #9de6f1;
+}
+
+.mark i:nth-child(2) { height: 12px; }
+.mark i:nth-child(3) { height: 16px; }
+
+.heading {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.heading h1 {
+  color: #14262d;
+  font-size: clamp(28px, 3.2vw, 42px);
+  font-weight: 650;
+  letter-spacing: -.05em;
+  text-wrap: initial;
+}
+
+.heading p,
+.switch,
+.confirmation p {
+  margin: 0;
+  color: #4d6269;
+}
+
+.form {
+  display: grid;
+  gap: 15px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  color: #20363e;
+}
+
+.field label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.field input {
+  width: 100%;
+  height: 48px;
+  border-color: #cbd8dc;
+  border-radius: 8px;
+}
+
+.field input::placeholder {
+  color: #61777e;
+}
+
+.password {
+  position: relative;
+}
+
+.password input {
+  padding-right: 76px;
+}
+
+.password button {
+  position: absolute;
+  inset: 4px 4px 4px auto;
+  min-width: 60px;
+  border-radius: 6px;
+  color: #155769;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.password button:hover {
+  background: #eaf7f8;
+}
+
+.form .submit {
+  position: relative;
+  min-height: 48px;
+  margin-top: 3px;
+  border-color: #103943;
+  border-radius: 8px;
+  background: #103943;
+  font-weight: 650;
+  white-space: normal;
+}
+
+.submit span {
+  position: absolute;
+  inset-inline-end: 16px;
+  font-size: 20px;
+}
+
+.switch {
+  margin-top: 23px;
+  padding-top: 18px;
+  border-top: 1px solid #e3ebed;
+  font-size: 14px;
+}
+
+.switch a,
+.confirmation a {
+  color: #12586d;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.notice, .error, .confirmation {
+  margin: 0;
+  padding: 11px 13px;
+  border-radius: 8px;
+  background: #edf6f7;
+  color: #194753;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.panel > .notice {
+  margin-bottom: 16px;
+}
+
+.error {
+  background: #fff1ef;
+  color: #932d24;
+}
+
+.confirmation {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+}
+
+.confirmation h2 {
+  margin: 0;
+}
+
+@media (max-width: 740px) {
+  .screen { padding: 20px; }
+  .card { width: min(100%, 480px); min-height: auto; grid-template-columns: 1fr; }
+  .visual { display: none; }
+  .panel { padding: 32px clamp(20px, 6vw, 40px); }
+  .wordmark { margin-bottom: 25px; }
+}

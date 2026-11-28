@@ -25,11 +25,13 @@ export interface Entry {
 }
 
 export interface User {
+  id: string;
   email: string;
   name: string;
   ini: string;
   role: Role;
   institution: string;
+  defaultGroup?: GroupId;
 }
 
 export interface Enrollment {
