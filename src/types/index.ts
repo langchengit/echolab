@@ -68,19 +68,6 @@ export interface PendingReading {
 
 export type AddResult = { ok: true } | { error: string } | { needsSample: PendingReading };
 
-export interface SeriesPoint {
-  tp: number;
-  v: number;
-  flag?: boolean;
-}
-
-export interface Series {
-  key: string;
-  name: string;
-  color: string;
-  pts: SeriesPoint[];
-}
-
 export interface ToastState {
   msg: string;
   canUndo: boolean;

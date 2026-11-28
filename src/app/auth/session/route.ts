@@ -26,8 +26,13 @@ function authError(error: AuthError) {
     case "weak_password":
       return reply({ error: "Choose a stronger password that meets your lab’s password requirements." }, status);
     case "over_email_send_rate_limit":
+      // Supabase's built-in mailer allows only a few auth emails per hour for the whole project.
+      return reply({ error: "We’ve hit the hourly limit for sign-up emails. Try again later, or ask your lab administrator." }, status);
     case "over_request_rate_limit":
       return reply({ error: "Too many attempts. Wait a moment and try again." }, status);
+    case "email_address_not_authorized":
+      // Built-in mailer only delivers to the Supabase project's team members.
+      return reply({ error: "We can’t send a confirmation email to that address yet. Ask your lab administrator." }, status);
     case "signup_disabled":
       return reply({ error: "Account creation is currently closed." }, status);
     default:
