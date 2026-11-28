@@ -1,5 +1,5 @@
 // Demo data source. Replace with calls to your API / database.
-import type { Entry, Group, Role, User } from "@/types";
+import type { Entry, Group, GroupId, User } from "@/types";
 import { SAMPLES, TIMEPOINTS, WAVELENGTH_NM } from "@/lib/config";
 
 export const GROUPS: Group[] = [
@@ -8,10 +8,56 @@ export const GROUPS: Group[] = [
   { id: "C", name: "Group C", members: [["Sara Kim", "SK"], ["Leo Martin", "LM"]] },
 ];
 
-export const DEMO_USERS: Record<Role, User> = {
-  student: { email: "minglang@school.edu", name: "Minglang Chen", ini: "MC", role: "student", group: "A" },
-  teacher: { email: "r.alvarez@school.edu", name: "Ms. Alvarez", ini: "RA", role: "teacher" },
+export const DEMO_INSTITUTION = "Demo School";
+export const DEMO_ACCOUNT_PASSWORD = "benchlog-demo";
+export const DEMO_USERS: User[] = [
+  { email: "minglang@school.edu", name: "Minglang Chen", ini: "MC", role: "student", institution: DEMO_INSTITUTION },
+  { email: "jamie@school.edu", name: "Jamie Lee", ini: "JL", role: "student", institution: DEMO_INSTITUTION },
+  { email: "r.alvarez@school.edu", name: "Ms. Alvarez", ini: "RA", role: "teacher", institution: DEMO_INSTITUTION },
+];
+
+interface DemoCourse {
+  code: string;
+  name: string;
+  instructor: string;
+  password: readonly string[];
+  students: Record<string, { group: GroupId; mark: number }>;
+}
+
+export const DEMO_COURSES: DemoCourse[] = [
+  {
+    code: "CHEM-11B", name: "Chemistry 11B", instructor: "Ms. Alvarez", password: ["C", "Fe", "Au"],
+    students: { "minglang@school.edu": { group: "A", mark: 92 }, "jamie@school.edu": { group: "A", mark: 88 } },
+  },
+  {
+    code: "CHEM-12A", name: "Chemistry 12A", instructor: "Ms. Alvarez", password: ["H", "O", "Na"],
+    students: { "minglang@school.edu": { group: "B", mark: 86 }, "jamie@school.edu": { group: "B", mark: 94 } },
+  },
+];
+
+export const GROUP_PASSWORDS: Record<GroupId, readonly string[]> = {
+  A: ["H", "He", "Li"],
+  B: ["N", "O", "Ne"],
+  C: ["Mg", "Al", "Si"],
 };
+
+function assignmentKey(code: string, email: string) {
+  return `benchlog.assignment:${code}:${email}`;
+}
+
+export function assignedGroup(code: string, email: string): GroupId | undefined {
+  const fallback = DEMO_COURSES.find((course) => course.code === code)?.students[email]?.group;
+  try {
+    const saved = localStorage.getItem(assignmentKey(code, email));
+    return GROUPS.find((group) => group.id === saved)?.id ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveGroupAssignment(code: string, email: string, group: GroupId) {
+  localStorage.setItem(assignmentKey(code, email), group);
+}
 
 const BASE: Record<string, number[]> = {
   A: [0.38, 0.41, 0.42, 0.51, 0.92, 0.47],
@@ -45,8 +91,6 @@ export function buildSampleEntries(): Entry[] {
   return entries;
 }
 
-/** Demo-only password check. Replace with a request to your sign-in endpoint. */
-export const DEMO_PASSWORD = ["C", "Fe", "Au"];
-export function checkPassword(symbols: string[]) {
-  return symbols.length === DEMO_PASSWORD.length && symbols.every((s, i) => s === DEMO_PASSWORD[i]);
+export function checkPassword(symbols: string[], expected: readonly string[]) {
+  return symbols.length === expected.length && symbols.every((s, i) => s === expected[i]);
 }

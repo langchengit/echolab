@@ -3,8 +3,6 @@ import type { Column, NavItem, Role } from "@/types";
 export const siteConfig = {
   name: "Benchlog",
   description: "Log readings by voice, see them on every device.",
-  className: "Chemistry 11B",
-  runLabel: "Absorbance run · Nov 28",
 };
 
 export const TIMEPOINTS = [0, 10, 20];
@@ -32,5 +30,3 @@ export function navFor(role: Role): NavItem[] {
   ];
   return role === "teacher" ? [{ label: "Class", href: "/class" }, ...items] : items;
 }
-
-export const homeFor = (role: Role) => (role === "teacher" ? "/class" : "/readings");

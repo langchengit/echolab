@@ -9,9 +9,11 @@ import { Button } from "@/components/ui/Button";
 
 export function Header() {
   const user = useCurrentUser();
-  const { signOut } = useBenchlog();
+  const { signOut, activeCode, enrollments } = useBenchlog();
   const pathname = usePathname();
   const router = useRouter();
+  const joined = enrollments.find((enrollment) => enrollment.code === activeCode)?.group;
+  const inClass = pathname !== "/classes" && activeCode && (joined || user.role === "teacher");
 
   return (
     <header className="app-header">
@@ -19,9 +21,9 @@ export function Header() {
         <i />
         {siteConfig.name}
       </div>
-      <span className="muted">{siteConfig.runLabel}</span>
       <nav aria-label="Views">
-        {navFor(user.role).map((item) => (
+        <Link href="/classes" aria-current={pathname === "/classes" ? "page" : undefined}>Classes</Link>
+        {inClass && navFor(user.role).map((item) => (
           <Link key={item.href} href={item.href} aria-current={pathname === item.href ? "page" : undefined}>
             {item.label}
           </Link>
@@ -31,7 +33,7 @@ export function Header() {
         <span>
           {user.name}{" "}
           <span className="muted role">
-            · {user.role === "teacher" ? "Teacher" : `Student, ${groupOf(user.group!).name}`}
+            · {user.role === "teacher" ? "Teacher" : inClass && joined ? groupOf(joined).name : "Student"}
           </span>
         </span>
         <Button

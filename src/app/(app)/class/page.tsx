@@ -1,25 +1,27 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Entry } from "@/types";
+import type { Entry, GroupId } from "@/types";
 import { useBenchlog, useCurrentUser } from "@/context/BenchlogProvider";
-import { EXPECTED_PER_GROUP, siteConfig } from "@/lib/config";
+import { EXPECTED_PER_GROUP } from "@/lib/config";
 import { groupMedian, groupOf, isLive, needsCheck } from "@/lib/readings";
-import { GROUPS } from "@/services/sampleData";
+import { assignedGroup, DEMO_COURSES, DEMO_USERS, GROUPS, GROUP_PASSWORDS, saveGroupAssignment } from "@/services/sampleData";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 
 /** Teacher overview: progress per group and the review queue. */
 export default function ClassPage() {
   const user = useCurrentUser();
-  const { entries, setGroup, setStatus, showToast } = useBenchlog();
+  const { activeCode, entries, setGroup, setStatus, showToast } = useBenchlog();
   const router = useRouter();
 
   useEffect(() => {
     if (user.role !== "teacher") router.replace("/readings");
   }, [user.role, router]);
   if (user.role !== "teacher") return null;
+  const course = DEMO_COURSES.find((course) => course.code === activeCode);
+  if (!course) return null;
 
   const open = entries.filter((e) => needsCheck(entries, e));
   const total = entries.filter(isLive).length;
@@ -33,13 +35,15 @@ export default function ClassPage() {
   return (
     <>
       <div>
-        <div className="muted">{siteConfig.className} · Absorbance run</div>
+        <div className="muted">{course.name} · Absorbance run</div>
         <h1>
           {open.length
             ? `${open.length} reading${open.length > 1 ? "s" : ""} need${open.length > 1 ? "" : "s"} your review`
             : "Every flagged reading has been reviewed"}
         </h1>
       </div>
+
+      <GroupAssignments key={course.code} code={course.code} emails={Object.keys(course.students)} />
 
       <div className="stats">
         <Stat label="Readings logged" value={total} of={EXPECTED_PER_GROUP * GROUPS.length} />
@@ -62,7 +66,7 @@ export default function ClassPage() {
               return (
                 <tr key={g.id}>
                   <td style={{ fontWeight: 500 }}>{g.name}</td>
-                  <td>{g.members.map((m) => m[0]).join(", ")}</td>
+                  <td>{Object.keys(course.students).filter((email) => assignedGroup(course.code, email) === g.id).map((email) => DEMO_USERS.find((account) => account.email === email)?.name).join(", ") || "—"}</td>
                   <td>
                     <span className="row" style={{ flexWrap: "nowrap", gap: 10 }}>
                       <span className="prog"><i style={{ width: `${(es.length / EXPECTED_PER_GROUP) * 100}%` }} /></span>
@@ -126,6 +130,38 @@ export default function ClassPage() {
       </div>
       <p className="note">Sample class data. Students only see their own group’s readings.</p>
     </>
+  );
+}
+
+function GroupAssignments({ code, emails }: { code: string; emails: string[] }) {
+  const { showToast } = useBenchlog();
+  const [assignments, setAssignments] = useState(() => Object.fromEntries(emails.map((email) => [email, assignedGroup(code, email)])));
+
+  function changeGroup(email: string, group: GroupId) {
+    try {
+      saveGroupAssignment(code, email, group);
+      setAssignments((current) => ({ ...current, [email]: group }));
+      showToast(`Assigned to ${groupOf(group).name}`);
+    } catch {
+      showToast("Could not save the group assignment in this browser.");
+    }
+  }
+
+  return (
+    <section className="card enrollment-form">
+      <h2>Assign groups</h2>
+      <div className="row">
+        {emails.map((email) => (
+          <label className="field" key={email}>
+            {DEMO_USERS.find((account) => account.email === email)?.name ?? email}
+            <select value={assignments[email]} onChange={(event) => changeGroup(email, event.target.value as GroupId)}>
+              {GROUPS.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+            </select>
+          </label>
+        ))}
+      </div>
+      {GROUPS.map((group) => <p key={group.id} className="note">{group.name} password · {GROUP_PASSWORDS[group.id].join(" · ")}</p>)}
+    </section>
   );
 }
 

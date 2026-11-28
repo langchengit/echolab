@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useBenchlog, useCurrentUser } from "@/context/BenchlogProvider";
+import { useBenchlog } from "@/context/BenchlogProvider";
 import { TIMEPOINTS, WAVELENGTH_NM } from "@/lib/config";
 import { buildSeries, chartTitle } from "@/lib/charts";
 import { groupOf } from "@/lib/readings";
@@ -11,9 +11,7 @@ import { GroupPicker } from "@/components/ui/GroupPicker";
 import { Segmented } from "@/components/ui/Segmented";
 
 export default function ChartsPage() {
-  const user = useCurrentUser();
-  const { entries, group: selected } = useBenchlog();
-  const group = user.role === "teacher" ? selected : user.group!;
+  const { entries, group } = useBenchlog();
   const [mode, setMode] = useState<"time" | "bar">("time");
   const [tp, setTp] = useState(TIMEPOINTS[0]);
   const [hidden, setHidden] = useState<Set<string>>(new Set());

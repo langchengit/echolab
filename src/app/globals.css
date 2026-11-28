@@ -56,8 +56,17 @@ label.check input { width: 18px; height: 18px }
 
 /* login */
 .login { min-height: 100dvh; display: grid; place-items: center; padding: 24px }
-.login form { width: min(860px, 100%); padding: 32px; display: flex; flex-direction: column; gap: 18px }
-.login .seg { align-self: flex-start }
+.login form { width: min(440px, 100%); padding: clamp(20px, 5vw, 32px); display: flex; flex-direction: column; gap: 18px }
+.class-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 12px }
+.class-tile { display: grid; grid-template-columns: 1fr auto; min-height: 130px; gap: 12px; padding: 16px; text-align: left; cursor: pointer }
+.class-tile:hover { background: var(--soft) }
+.class-tile small { display: block; font-weight: 400 }
+.class-mark { color: var(--good); font-weight: 600 }
+.class-instructor { grid-column: 1 / -1; place-self: end }
+.add-tile { display: flex; align-items: center; justify-content: center; border-style: dashed }
+.add-tile span { font-size: 24px; line-height: 1 }
+.enrollment-form { display: flex; flex-direction: column; gap: 14px; padding: clamp(14px, 4vw, 24px) }
+.enrollment-form > .btn { align-self: flex-start }
 
 /* app shell */
 .app-header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 12px max(4vw, 16px); background: var(--card); border-bottom: 1px solid var(--line) }

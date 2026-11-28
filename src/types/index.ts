@@ -29,6 +29,11 @@ export interface User {
   name: string;
   ini: string;
   role: Role;
+  institution: string;
+}
+
+export interface Enrollment {
+  code: string;
   group?: GroupId;
 }
 

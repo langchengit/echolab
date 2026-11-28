@@ -11,10 +11,11 @@ import { ReadingsTable, type RowAction } from "@/components/readings/ReadingsTab
 import { GroupPicker } from "@/components/ui/GroupPicker";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
+import { assignedGroup, DEMO_COURSES, DEMO_USERS } from "@/services/sampleData";
 
 export default function ReadingsPage() {
   const user = useCurrentUser();
-  const { entries, group, setStatus, showToast } = useBenchlog();
+  const { activeCode, entries, group, setStatus, showToast } = useBenchlog();
   const g = group === "ALL" ? "A" : group;
   const prefs = useTablePrefs();
   const [sort, setSort] = useState<SortState>({ k: "t", d: -1 });
@@ -25,6 +26,10 @@ export default function ReadingsPage() {
 
   const rows = visibleRows(entries, { group: g, query, flaggedOnly, sort });
   const toCheck = entries.filter((e) => e.g === g && needsCheck(entries, e)).length;
+  const course = DEMO_COURSES.find((course) => course.code === activeCode);
+  const teammates = course ? DEMO_USERS.filter((account) =>
+    account.email !== user.email && assignedGroup(course.code, account.email) === g
+  ).map((account) => account.name) : [];
 
   function onAction(e: Entry, a: RowAction) {
     if (a === "keep") {
@@ -55,6 +60,7 @@ export default function ReadingsPage() {
             {groupOf(g).name} · next up: {nextTimepoint(entries, g)}-minute timepoint
             {toCheck > 0 && <span style={{ color: "var(--warn-ink)" }}> · {toCheck} to check</span>}
           </div>
+          {user.role === "student" && teammates.length > 0 && <p className="muted">Assigned teammates · {teammates.join(", ")}</p>}
         </div>
         <GroupPicker value={g} />
       </div>
