@@ -14,7 +14,8 @@ const pairing = z.object({
 
 function failure(error: unknown) {
   if (error instanceof WorkspaceError) return response({ error: error.message }, error.status);
-  throw error;
+  console.error("VoiceOS lab request failed", error);
+  return response({ error: "VoiceOS is temporarily unavailable. Try again." }, 500);
 }
 
 export function GET(request: Request) {

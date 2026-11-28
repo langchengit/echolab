@@ -115,6 +115,7 @@ export function LabSuite({ mode, courseCode, labId }: { mode: "student" | "profe
     return <section className="lab-sheet lab-list" aria-labelledby="workspace-title" aria-busy={pending}>
       {labId && <Link className="page-back" href={classPath}>{course?.name ?? courseCode}</Link>}
       <h1 id="workspace-title">{title}</h1>
+      {professor && course && !labId && <p className="muted">{course.code}</p>}
       {loadError && <p role="status">{loadError}</p>}
       {error && <p className="err" role="alert">{error}</p>}
       {!courses && !loadError && <p role="status">Loading class…</p>}
@@ -128,7 +129,7 @@ export function LabSuite({ mode, courseCode, labId }: { mode: "student" | "profe
           ? <>
             {lab.weight !== undefined && <p>Lab weight {lab.weight}%</p>}
             {professor ? <ProfessorLab course={course} lab={lab} /> : course.groupId
-              ? <><VoiceLabConnection key={lab.id} code={course.code} labId={lab.id} /><WarningList course={course} visual={course.warnings.visual} audio={course.warnings.audio} /><StudentLab key={lab.id} course={course} lab={lab} submit={submit} /></>
+              ? <><VoiceLabConnection key={`voice:${lab.id}`} code={course.code} labId={lab.id} /><WarningList course={course} visual={course.warnings.visual} audio={course.warnings.audio} /><StudentLab key={lab.id} course={course} lab={lab} submit={submit} /></>
               : <JoinGroup course={course} submit={submit} />}
           </>
           : <p>This lab is unavailable.</p>)}
@@ -343,22 +344,22 @@ function GroupCode({ code }: { code: string[] | string }) {
 
 function GroupRoster({ group, pending, remove }: { group: ManagedCourseGroup; pending: boolean; remove: (email: string) => Promise<boolean> }) {
   const heading = `group-${group.id}`;
-  const scrollable = group.members.length > 5;
+  const { members } = group;
   return <section className="group-roster" aria-labelledby={heading}>
     <div className="group-roster-header">
       <h4 id={heading}>{group.name}</h4>
       <GroupCode code={group.accessCode} />
     </div>
-    {group.members.length ? (
-      <ul className="group-members" aria-label={`Members of ${group.name}`} tabIndex={scrollable ? 0 : undefined}>
-        {group.members.map((member) => <li key={member.email}>
+    {members?.length ? (
+      <ul className="group-members" aria-label={`Members of ${group.name}`} tabIndex={members.length > 5 ? 0 : undefined}>
+        {members.map((member) => <li key={member.email}>
           <span title={member.email}>{member.name}</span>
           <Button size="sm" className="group-remove" disabled={pending} aria-label={`Remove ${member.name} from ${group.name}`} onClick={() => void remove(member.email)}>
             <Icon name="trash" />
           </Button>
         </li>)}
       </ul>
-    ) : <p className="note">No members yet.</p>}
+    ) : <p className="note">{members ? "No members yet." : "Group roster unavailable."}</p>}
   </section>;
 }
 
@@ -399,8 +400,13 @@ async function updateVoiceLab(code: string, labId: string, action: "connect" | "
   const response = await fetch("/api/voice-lab", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, code, labId }), signal,
   });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "Could not update VoiceOS.");
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(typeof data?.error === "string" ? data.error : `Could not update VoiceOS (HTTP ${response.status}).`);
+  }
+  if (typeof data?.connected !== "boolean" || (action === "connect" && typeof data.token !== "string")) {
+    throw new Error("VoiceOS returned an incomplete response. Reload the lab and try again.");
+  }
   return data as { connected: boolean; token?: string };
 }
 
