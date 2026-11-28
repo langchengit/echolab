@@ -1,24 +1,26 @@
-"use client";
-
-// Signed-in shell. Client-side guard for the demo; move to proxy.ts + a session cookie for real auth.
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { useBenchlog } from "@/context/BenchlogProvider";
+import { Suspense } from "react";
+import type { ReactNode } from "react";
 import { Header } from "@/components/layout/Header";
+import { Toast } from "@/components/ui/Toast";
+import { BenchlogProvider } from "@/context/BenchlogProvider";
+import { requireBenchlogUser } from "@/lib/supabase/user";
 
-export default function AppLayout({ children }: LayoutProps<"/">) {
-  const { user } = useBenchlog();
-  const router = useRouter();
+async function SignedInShell({ children }: { children: ReactNode }) {
+  const user = await requireBenchlogUser();
 
-  useEffect(() => {
-    if (!user) router.replace("/login");
-  }, [user, router]);
-
-  if (!user) return null;
   return (
-    <>
+    <BenchlogProvider key={user.id} user={user}>
       <Header />
       <main>{children}</main>
-    </>
+      <Toast />
+    </BenchlogProvider>
+  );
+}
+
+export default function AppLayout({ children }: LayoutProps<"/">) {
+  return (
+    <Suspense fallback={<main className="muted">Loading your lab…</main>}>
+      <SignedInShell>{children}</SignedInShell>
+    </Suspense>
   );
 }

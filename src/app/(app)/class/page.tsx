@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import type { Entry } from "@/types";
-import { useBenchlog, useCurrentUser } from "@/context/BenchlogProvider";
+import { useBenchlog } from "@/context/BenchlogProvider";
 import { EXPECTED_PER_GROUP, siteConfig } from "@/lib/config";
 import { groupMedian, groupOf, isLive, needsCheck } from "@/lib/readings";
 import { GROUPS } from "@/services/sampleData";
@@ -12,14 +11,9 @@ import { Icon } from "@/components/ui/Icon";
 
 /** Teacher overview: progress per group and the review queue. */
 export default function ClassPage() {
-  const user = useCurrentUser();
   const { entries, setGroup, setStatus, showToast } = useBenchlog();
   const router = useRouter();
 
-  useEffect(() => {
-    if (user.role !== "teacher") router.replace("/readings");
-  }, [user.role, router]);
-  if (user.role !== "teacher") return null;
 
   const open = entries.filter((e) => needsCheck(entries, e));
   const total = entries.filter(isLive).length;

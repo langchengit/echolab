@@ -1,5 +1,5 @@
 // Demo data source. Replace with calls to your API / database.
-import type { Entry, Group, Role, User } from "@/types";
+import type { Entry, Group } from "@/types";
 import { SAMPLES, TIMEPOINTS, WAVELENGTH_NM } from "@/lib/config";
 
 export const GROUPS: Group[] = [
@@ -7,11 +7,6 @@ export const GROUPS: Group[] = [
   { id: "B", name: "Group B", members: [["Priya Shah", "PS"], ["Owen Park", "OP"]] },
   { id: "C", name: "Group C", members: [["Sara Kim", "SK"], ["Leo Martin", "LM"]] },
 ];
-
-export const DEMO_USERS: Record<Role, User> = {
-  student: { email: "minglang@school.edu", name: "Minglang Chen", ini: "MC", role: "student", group: "A" },
-  teacher: { email: "r.alvarez@school.edu", name: "Ms. Alvarez", ini: "RA", role: "teacher" },
-};
 
 const BASE: Record<string, number[]> = {
   A: [0.38, 0.41, 0.42, 0.51, 0.92, 0.47],
@@ -43,10 +38,4 @@ export function buildSampleEntries(): Entry[] {
     });
   }
   return entries;
-}
-
-/** Demo-only password check. Replace with a request to your sign-in endpoint. */
-export const DEMO_PASSWORD = ["C", "Fe", "Au"];
-export function checkPassword(symbols: string[]) {
-  return symbols.length === DEMO_PASSWORD.length && symbols.every((s, i) => s === DEMO_PASSWORD[i]);
 }

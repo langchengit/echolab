@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
-import { BenchlogProvider } from "@/context/BenchlogProvider";
-import { Toast } from "@/components/ui/Toast";
 import { siteConfig } from "@/lib/config";
 import "./globals.css";
 
@@ -16,12 +14,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${inter.variable} ${mono.variable}`}>
-      <body>
-        <BenchlogProvider>
-          {children}
-          <Toast />
-        </BenchlogProvider>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

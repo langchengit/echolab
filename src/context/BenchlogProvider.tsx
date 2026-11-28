@@ -1,18 +1,15 @@
 "use client";
 
-// App-wide client state: signed-in user, readings, selected group, toast + undo.
-// Swap the in-memory pieces for real API calls when a backend exists.
+// Client state for the signed-in lab workspace. Readings are in-memory sample data.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { AddResult, Entry, EntryStatus, GroupSelection, ParsedReading, Role, ToastState, User } from "@/types";
+import type { AddResult, Entry, EntryStatus, GroupSelection, ParsedReading, ToastState, User } from "@/types";
 import { SAMPLES, TIMEPOINTS, WAVELENGTH_NM } from "@/lib/config";
 import { isFlagged, isLive, nextTimepoint } from "@/lib/readings";
 import { nowTime } from "@/lib/utils";
-import { buildSampleEntries, DEMO_USERS } from "@/services/sampleData";
+import { buildSampleEntries } from "@/services/sampleData";
 
 interface BenchlogContextValue {
-  user: User | null;
-  signIn: (role: Role) => User;
-  signOut: () => void;
+  user: User;
   entries: Entry[];
   group: GroupSelection;
   setGroup: (g: GroupSelection) => void;
@@ -26,10 +23,9 @@ interface BenchlogContextValue {
 
 const BenchlogContext = createContext<BenchlogContextValue | null>(null);
 
-export function BenchlogProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+export function BenchlogProvider({ children, user }: { children: ReactNode; user: User }) {
   const [entries, setEntries] = useState<Entry[]>(buildSampleEntries);
-  const [group, setGroup] = useState<GroupSelection>("A");
+  const [group, setGroup] = useState<GroupSelection>(user.group ?? "A");
   const [toast, setToast] = useState<ToastState | null>(null);
   const undoStack = useRef<{ id: number; replaced?: number }[]>([]);
   const nextId = useRef(entries.length + 1);
@@ -43,21 +39,8 @@ export function BenchlogProvider({ children }: { children: ReactNode }) {
   const showToast = useCallback((msg: string, canUndo = false) => setToast({ msg, canUndo }), []);
   const hideToast = useCallback(() => setToast(null), []);
 
-  const signIn = useCallback((role: Role) => {
-    const u = DEMO_USERS[role];
-    setUser(u);
-    setGroup(u.group ?? "A");
-    return u;
-  }, []);
-
-  const signOut = useCallback(() => {
-    setUser(null);
-    setToast(null);
-  }, []);
-
   const addReading = useCallback(
     (p: ParsedReading): AddResult => {
-      if (!user) return { error: "Sign in first." };
       const g = group === "ALL" ? "A" : group;
       const tp = p.tp ?? nextTimepoint(entries, g);
       if (!TIMEPOINTS.includes(tp)) return { error: `There is no ${tp}-minute timepoint. Use ${TIMEPOINTS.join(", ")}.` };
@@ -99,8 +82,8 @@ export function BenchlogProvider({ children }: { children: ReactNode }) {
   }, [showToast]);
 
   const value = useMemo(
-    () => ({ user, signIn, signOut, entries, group, setGroup, addReading, setStatus, toast, showToast, hideToast, undoLast }),
-    [user, signIn, signOut, entries, group, addReading, setStatus, toast, showToast, hideToast, undoLast],
+    () => ({ user, entries, group, setGroup, addReading, setStatus, toast, showToast, hideToast, undoLast }),
+    [user, entries, group, addReading, setStatus, toast, showToast, hideToast, undoLast],
   );
 
   return <BenchlogContext.Provider value={value}>{children}</BenchlogContext.Provider>;
@@ -114,7 +97,5 @@ export function useBenchlog() {
 
 /** For pages under the signed-in (app) layout, which guarantees a user. */
 export function useCurrentUser() {
-  const { user } = useBenchlog();
-  if (!user) throw new Error("No signed-in user");
-  return user;
+  return useBenchlog().user;
 }
