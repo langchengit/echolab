@@ -1,4 +1,5 @@
 export type Role = "student" | "teacher";
+export type WorkspaceMode = "student" | "professor";
 export type GroupId = "A" | "B" | "C";
 /** A teacher can look at one group or at every group's averages. */
 export type GroupSelection = GroupId | "ALL";
@@ -25,6 +26,7 @@ export interface Entry {
 }
 
 export interface User {
+  workspace: WorkspaceMode;
   id: string;
   email: string;
   name: string;
@@ -67,19 +69,6 @@ export interface PendingReading {
 }
 
 export type AddResult = { ok: true } | { error: string } | { needsSample: PendingReading };
-
-export interface SeriesPoint {
-  tp: number;
-  v: number;
-  flag?: boolean;
-}
-
-export interface Series {
-  key: string;
-  name: string;
-  color: string;
-  pts: SeriesPoint[];
-}
 
 export interface ToastState {
   msg: string;

@@ -1,5 +1,6 @@
 import { createSupabase } from "@/lib/supabase/server";
 import { listVoiceReadings } from "@/lib/voiceReadings";
+import { getWorkspaceMode } from "@/lib/labWorkspace";
 import { DEMO_COURSES, GROUPS } from "@/services/sampleData";
 
 export async function GET(request: Request) {
@@ -7,6 +8,10 @@ export async function GET(request: Request) {
   const auth = await supabase?.auth.getUser();
   const email = auth?.data.user?.email;
   if (!email) return Response.json({ error: "Sign in first." }, { status: 401 });
+  const claims = await supabase?.auth.getClaims();
+  if (getWorkspaceMode(claims?.data?.claims.session_id) !== "student") {
+    return Response.json({ error: "Sign in to the student workspace." }, { status: 403 });
+  }
   const params = new URL(request.url).searchParams;
   const course = DEMO_COURSES.find((course) => course.code === params.get("course"));
   const group = GROUPS.find((group) => group.id === params.get("group"));

@@ -13,7 +13,8 @@ export function Header() {
   const { user, activeCode, enrollments } = useBenchlog();
   const pathname = usePathname();
   const joined = enrollments.find((enrollment) => enrollment.code === activeCode)?.group;
-  const inClass = pathname !== "/classes" && activeCode && (joined || user.role === "teacher");
+  const professor = user.workspace === "professor";
+  const inClass = !professor && pathname !== "/classes" && activeCode && (joined || user.role === "teacher");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -44,7 +45,9 @@ export function Header() {
         {siteConfig.name}
       </div>
       <nav aria-label="Views">
-        <Link href="/classes" aria-current={pathname === "/classes" ? "page" : undefined}>Classes</Link>
+        {professor
+          ? <Link href="/professor" aria-current="page">Dashboard</Link>
+          : <Link href="/classes" aria-current={pathname === "/classes" ? "page" : undefined}>Classes</Link>}
         {inClass && navFor(user.role).map((item) => (
           <Link key={item.href} href={item.href} aria-current={pathname === item.href ? "page" : undefined}>
             {item.label}
@@ -54,9 +57,7 @@ export function Header() {
       <div className="who">
         <span>
           {user.name}{" "}
-          <span className="muted role">
-            · {user.role === "teacher" ? "Teacher" : inClass && joined ? groupOf(joined).name : "Student"}
-          </span>
+          {inClass && joined && <span className="muted role">· {groupOf(joined).name}</span>}
         </span>
         <form method="post" onSubmit={signOut}>
           <input type="hidden" name="mode" value="logout" />

@@ -3,13 +3,14 @@
 // Password made of element symbols, picked from a periodic table.
 // The table is one tab stop; arrow keys move between tiles, Enter/Space picks, Backspace removes.
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { ELEMENTS } from "@/lib/elements";
+import { ELEMENTS, ELEMENT_CODE_LENGTH } from "@/lib/elements";
 import { Button } from "@/components/ui/Button";
 
 interface Props {
   value: string[];
   onChange: (v: string[]) => void;
   length?: number;
+  label?: string;
   /** True while the "wrong password" shake plays. */
   shaking?: boolean;
   onShakeEnd?: () => void;
@@ -22,7 +23,7 @@ const ARROWS: Record<string, [number, number]> = {
   ArrowDown: [1, 0],
 };
 
-export function ElementPassword({ value, onChange, length = 3, shaking = false, onShakeEnd }: Props) {
+export function ElementPassword({ value, onChange, length = ELEMENT_CODE_LENGTH, label = "Password", shaking = false, onShakeEnd }: Props) {
   const [reveal, setReveal] = useState(false);
   const [focusIdx, setFocusIdx] = useState(0);
   const tiles = useRef<(HTMLButtonElement | null)[]>([]);
@@ -51,7 +52,7 @@ export function ElementPassword({ value, onChange, length = 3, shaking = false, 
 
   return (
     <fieldset className="pw-field">
-      <legend>Password</legend>
+      <legend>{label}</legend>
       <p className="note" style={{ margin: 0 }}>Pick {length} elements, in order.</p>
 
       <div className="row" style={{ justifyContent: "space-between" }}>

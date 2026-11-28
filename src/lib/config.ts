@@ -1,8 +1,8 @@
 import type { Column, NavItem, Role } from "@/types";
 
 export const siteConfig = {
-  name: "Benchlog",
-  description: "Log readings by voice, see them on every device.",
+  name: "EchoLab",
+  description: "Log lab readings by voice and review them with your class.",
 };
 
 export const TIMEPOINTS = [0, 10, 20];

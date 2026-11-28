@@ -1,6 +1,7 @@
 import type { AuthError } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabase } from "@/lib/supabase/server";
+import { forgetWorkspaceMode, rememberWorkspaceMode } from "@/lib/labWorkspace";
 
 export type AuthResult =
   | { error: string }
@@ -26,8 +27,13 @@ function authError(error: AuthError) {
     case "weak_password":
       return reply({ error: "Choose a stronger password that meets your lab’s password requirements." }, status);
     case "over_email_send_rate_limit":
+      // Supabase's built-in mailer allows only a few auth emails per hour for the whole project.
+      return reply({ error: "We’ve hit the hourly limit for sign-up emails. Try again later, or ask your lab administrator." }, status);
     case "over_request_rate_limit":
       return reply({ error: "Too many attempts. Wait a moment and try again." }, status);
+    case "email_address_not_authorized":
+      // Built-in mailer only delivers to the Supabase project's team members.
+      return reply({ error: "We can’t send a confirmation email to that address yet. Ask your lab administrator." }, status);
     case "signup_disabled":
       return reply({ error: "Account creation is currently closed." }, status);
     default:
@@ -55,10 +61,15 @@ export async function POST(request: NextRequest) {
   if (!supabase) return reply({ error: "Ask your lab administrator to finish setting up sign-in." }, 503);
 
   if (mode === "logout") {
+    const claims = await supabase.auth.getClaims();
     const { error } = await supabase.auth.signOut({ scope: "local" });
     if (error) return reply({ error: "Sign-out failed. Please try again." }, 502);
+    forgetWorkspaceMode(claims.data?.claims.session_id);
     return reply({ redirectTo: "/login" });
   }
+
+  const existing = await supabase.auth.getClaims();
+  if (existing.data?.claims.sub) return reply({ error: "Sign out before starting another session." }, 409);
 
   const email = readString(formData, "email").trim();
   const password = readString(formData, "password");
@@ -80,7 +91,9 @@ export async function POST(request: NextRequest) {
       options: { data: { display_name: name, institution }, emailRedirectTo: new URL("/auth/callback", originUrl).href },
     });
 
-    if (error?.code === "user_already_exists" || error?.code === "email_exists") return reply({ checkEmail: true });
+    if (error?.code === "user_already_exists" || error?.code === "email_exists") {
+      return reply({ error: "This email already has an account. Go to Sign in and use your existing password." }, 409);
+    }
     if (error) return authError(error);
     if (!data.session) return reply({ checkEmail: true });
     return reply({ redirectTo: "/classes" });
@@ -93,5 +106,15 @@ export async function POST(request: NextRequest) {
     await supabase.auth.signOut({ scope: "local" });
     return reply({ error: "Check the institution name on your account." }, 401);
   }
-  return reply({ redirectTo: "/classes" });
+  const workspace = formData.get("workspace") === "professor" ? "professor" : "student";
+  if (workspace === "professor") {
+    const claims = await supabase.auth.getClaims(data.session.access_token);
+    const sessionId = claims.data?.claims.session_id;
+    if (typeof sessionId !== "string") {
+      await supabase.auth.signOut({ scope: "local" });
+      return reply({ error: "Could not start a professor session. Please try again." }, 502);
+    }
+    rememberWorkspaceMode(sessionId, workspace);
+  }
+  return reply({ redirectTo: workspace === "professor" ? "/professor" : "/classes" });
 }

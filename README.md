@@ -1,10 +1,10 @@
-# Benchlog
+# EchoLab
 
-Benchlog is a Next.js lab notebook. Accounts use Supabase Auth. Classes use sample rosters and start with no readings.
+EchoLab is a Next.js lab notebook. Accounts use Supabase Auth.
 
 ## Run locally
 
-Use Node.js 22 or later.
+Use Node.js 24 or later.
 
 ```sh
 npm ci
@@ -28,7 +28,7 @@ The app reads optional `benchlog_group` (`A`, `B`, `C`) and `benchlog_role` (`te
 
 Add `BENCHLOG_VOICE_EMAIL`, `BENCHLOG_VOICE_COURSE`, and `BENCHLOG_VOICE_GROUP` to `.env.local`. Use your Benchlog sign-in email and the class and group you joined. By default, observation readings require color, shape, condensation, and smell. Set `BENCHLOG_OBSERVATION_FIELDS` to a JSON array of field names to match your instructor's requirements, then restart the VoiceOS integration.
 
-In VoiceOS, add Benchlog under **Apps → Custom** as a local Command integration. Point the command to the project directory. For example on Windows:
+In VoiceOS, add EchoLab under **Apps → Custom** as a local Command integration. Point the command to the project directory. For example on Windows:
 
 ```text
 node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types "C:\Users\spenc\VSCode\cheese-eaters\scripts\voiceos.mts"
@@ -37,6 +37,14 @@ node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types "
 In Agent Mode, say “Ask Benchlog to add sample 6 at 20 minutes, absorbance 0.47.” For observations, try “Log observations for sample 2. The color is blue and there's condensation.” The tools ask for required details, request a readback, and require a new confirmation after any correction.
 
 Confirmed entries appear under **VoiceOS readings** for the matching account, course, and group. The local MCP server stores them in `.benchlog/`, and the local Benchlog app reads those records. Keep VoiceOS running on the same computer as Benchlog for this setup.
+
+## Professor workspace
+
+Choose **Professor** on the sign-in page to open the professor dashboard. Sign out and sign back in to change workspaces. Create a class with an element password, then add managers by account email. EchoLab generates a three-element code for each new group and displays it as periodic-table tiles in the dashboard.
+
+Publish labs with required fields grouped by named checkpoints. Numeric fields can specify units and expected minimums and maximums. Students select **Join a class**, then select their group code elements in order and record a lab checkpoint. Professors can see contributions and range warnings and choose whether students receive visual warnings, audio warnings, or both. Use **Enable audio warnings** once in the browser to hear new alerts while the class is open.
+
+The professor workspace uses `.benchlog/workspace.sqlite` on the EchoLab host. For VoiceOS on that same host, set `ECHOLAB_VOICE_EMAIL` to your account email and reload the custom app. Example requests are “Ask EchoLab to publish a lab for CHEM-204” and “Ask EchoLab for range warnings in CHEM-204.” VoiceOS uses its Agent Mode trigger to start listening.
 
 ## Checks
 

@@ -14,6 +14,8 @@ export interface ChemElement {
   col: number;
 }
 
+export const ELEMENT_CODE_LENGTH = 3;
+
 const RAW =
   "H Hydrogen,He Helium,Li Lithium,Be Beryllium,B Boron,C Carbon,N Nitrogen,O Oxygen,F Fluorine,Ne Neon," +
   "Na Sodium,Mg Magnesium,Al Aluminium,Si Silicon,P Phosphorus,S Sulfur,Cl Chlorine,Ar Argon,K Potassium,Ca Calcium," +

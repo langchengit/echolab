@@ -12,7 +12,9 @@ export function ClassWorkspace({ children }: { children: ReactNode }) {
   const enrollment = enrollments.find((item) => item.code === activeCode);
   let destination: string | undefined;
 
-  if (pathname !== "/classes") {
+  if (user.workspace === "professor" && pathname !== "/professor") destination = "/professor";
+  else if (user.workspace === "student" && pathname === "/professor") destination = "/classes";
+  else if (user.workspace === "student" && pathname !== "/classes") {
     if (!enrollment) destination = "/classes";
     else if (user.role === "student" && !enrollment.group && pathname !== "/group") destination = "/group";
     else if (pathname === "/group" && (enrollment.group || user.role === "teacher")) {
